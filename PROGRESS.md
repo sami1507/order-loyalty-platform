@@ -28,7 +28,7 @@ What was actually done and verified. The acceptance list with per-requirement st
 | `npm run e2e` — browser journey on live + sandbox servers, five sessions | 54 checks passed, 0 failed |
 | axe-core WCAG 2.1 A / AA on 14 screens (inside the journey) | 0 violations |
 | Data survives a server restart | confirmed: both orders still there after stopping and starting the live server |
-| GitHub Actions | see "Upload" below |
+| GitHub Actions (run 47042596636) | success — same steps as above |
 
 Bugs found by these checks and fixed before upload: restricted roles had no access to a
 re-created schema; `bigint[]` columns arrived as strings so option groups did not render;
@@ -66,4 +66,7 @@ on screen, so three of its checks proved nothing — they now watch the live sta
 4. **SMS provider** for the customer verification code.
 
 ### Upload
-Recorded after pushing — see the end of this file.
+- Repository: https://github.com/sami1507/order-loyalty-platform (public, branch `main`).
+- First project commit `bdd77ce` pushed on 3 December 2026; the remote head was read back and matches.
+- GitHub Actions run [47042596636](https://github.com/sami1507/order-loyalty-platform/actions/runs/47042596636) on that commit: **success** — format, lint, typecheck, 55 tests, build and the 54-check browser journey all passed on GitHub's runner.
+- The repository description and topics could not be set from the build session (settings writes are blocked there); suggested text is in the session report.
