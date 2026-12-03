@@ -74,6 +74,22 @@ function client(base) {
 }
 
 async function axe(page, name) {
+  // A toast that is still fading in has blended, half-transparent colours; measuring that
+  // frame reports a contrast failure that no reader ever sees. Wait for it to settle.
+  await page
+    .waitForFunction(
+      () =>
+        document
+          .getAnimations()
+          .every(
+            (a) =>
+              !(a.effect?.target instanceof Element && a.effect.target.classList.contains('toast')) ||
+              a.playState === 'finished',
+          ),
+      null,
+      { timeout: 3000 },
+    )
+    .catch(() => undefined);
   await page.addScriptTag({ path: axeSource });
   const result = await page.evaluate(() =>
     window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] }),

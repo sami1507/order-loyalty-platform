@@ -89,7 +89,13 @@ The owner supplied his licensed copy of the Thmanyah family (with its `LICENSE.p
 | `npm test` | 57 passed (two new tests for the font stylesheet) |
 | `npm run e2e` with the font installed | 56 passed — includes "Thmanyah Sans is installed and applied" and "licensed font files have no download address of their own" |
 | Build output searched for font data | none found in `.next/static` |
-| GitHub Actions (no font there, fallback path) | recorded below |
+| GitHub Actions (no font there, fallback path) | first run failed on a test race, see below |
+
+The first CI run on this change ([47168487956](https://github.com/sami1507/order-loyalty-platform/actions/runs/47168487956))
+**failed** on one browser check: axe measured a toast while it was still fading in
+(blended colours, 3.71:1) on the tracking screen. The toast's real colours pass; the
+check was racing the animation. The journey now waits for toast animations to finish
+before measuring. The result of the following run is recorded in the portfolio index.
 
 Still open: Thmanyah's confirmation that this form of web embedding is acceptable
 before any public deployment with the font (`docs/FONTS.md`). The font files exist only
