@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: olp
+          POSTGRES_PASSWORD: olp_ci_only
+          POSTGRES_DB: olp_live
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U olp -d olp_live"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      # Throwaway values for the CI database container; nothing here is a secret.
+      DATABASE_URL: postgres://olp:olp_ci_only@localhost:5432/olp_live
+      SANDBOX_DATABASE_URL: postgres://olp:olp_ci_only@localhost:5432/olp_sandbox
+      TEST_DATABASE_URL: postgres://olp:olp_ci_only@localhost:5432/olp_test
+      PGPASSWORD: olp_ci_only
+      DEMO_MODE: 'true'
+      SEED_PASSWORD: ci-demo-pass
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Create the sandbox and test databases
+        run: |
+          psql -h localhost -U olp -d olp_live -c "create database olp_sandbox"
+          psql -h localhost -U olp -d olp_live -c "create database olp_test"
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Tests against PostgreSQL
+        run: npm test
+      - run: npm run build
+      - name: Fresh live and sandbox databases
+        run: |
+          npm run db:reset
+          npm run db:reset:sandbox
+      - name: Browser journey (live + sandbox servers)
+        run: |
+          npm run start > live.log 2>&1 &
+          npm run start:sandbox > sandbox.log 2>&1 &
+          for i in $(seq 1 40); do
+            curl -fs http://localhost:3000/api/meta > /dev/null && curl -fs http://localhost:3001/api/meta > /dev/null && break
+            sleep 1
+          done
+          npm run e2e
+      - name: Server logs
+        if: failure()
+        run: tail -n 80 live.log sandbox.log || true

@@ -1,0 +1,55 @@
+{
+  "name": "order-loyalty-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ordering, live tracking and loyalty for a restaurant, café or drinks shop — customer PWA, cashier and kitchen screens, isolated sandbox.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "node scripts/run.mjs live next dev -p 3000",
+    "dev:sandbox": "node scripts/run.mjs sandbox next dev -p 3001",
+    "build": "next build",
+    "start": "node scripts/run.mjs live next start -p 3000",
+    "start:sandbox": "node scripts/run.mjs sandbox next start -p 3001",
+    "db:migrate": "node scripts/run.mjs live tsx scripts/db.ts migrate",
+    "db:seed": "node scripts/run.mjs live tsx scripts/db.ts seed",
+    "db:reset": "node scripts/run.mjs live tsx scripts/db.ts reset",
+    "db:reset:sandbox": "node scripts/run.mjs sandbox tsx scripts/db.ts reset",
+    "art": "node scripts/illustrations.mjs",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build",
+    "e2e": "node scripts/e2e.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/readex-pro": "^5.3.0",
+    "lucide-react": "^1.86.0",
+    "next": "^16.5.0",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "axe-core": "^4.14.1",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.0",
+    "playwright-core": "^1.65.2",
+    "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,8 @@
+node_modules
+.next
+.next-sandbox
+package-lock.json
+public
+docs/screenshots
+*.md
+.local

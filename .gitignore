@@ -1,0 +1,17 @@
+node_modules/
+.next/
+.next-sandbox/
+out/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+# Working notes and the original brief stay local.
+.local/
+# Licensed font files are never committed (see docs/FONTS.md).
+fonts/
+public/fonts/licensed/

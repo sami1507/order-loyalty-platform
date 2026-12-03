@@ -1,0 +1,69 @@
+# Progress
+
+What was actually done and verified. The acceptance list with per-requirement status is in `PLAN.md`.
+
+## Session 1 — Thursday 3 December 2026
+
+### Built
+- PostgreSQL schema (25 tables) with constraints, indexes, three migrations, repeatable seed: demo shop, 8 categories, 32 products, 10 option groups, weekly hours, stations, six staff accounts, a demo customer, one coupon.
+- Row-level security with two restricted database roles; customer and staff reads go through them.
+- Opening hours as SQL functions: weekly schedule, nights past midnight, daylight saving, dated exceptions, manager overrides, "open" versus "orders paused".
+- Server domain logic: cart pricing and validation, rule-based preparation estimate, idempotent order placement with stock and coupon handling, the full order lifecycle with role permissions, time adjustments, arrival, separate payment confirmation, loyalty ledger (reserve / commit / release / earn once), staff and customer sign-in.
+- One HTTP layer (`src/server/api.ts`) with validation, CSRF check, per-environment cookies and a single error format; Server-Sent Events fed by `LISTEN/NOTIFY`.
+- Customer screens: menu, product options, cart, checkout, live tracking with pickup code and QR, order history, account and points.
+- Staff screens: sign-in, live order board with station filter, manager screen, public number screen, developer console.
+- Sandbox as a second process with its own database, cookies, banner and `TEST-…` numbers.
+- Arabic / English dictionary, design system, 32 original menu illustrations, PWA manifest, icons, service worker.
+- README, PLAN with acceptance list, role guides, font note, CI workflow.
+
+### Verified in this session (local machine: Node 22.23, PostgreSQL 16.15, Chrome 153)
+
+| Check | Result |
+|---|---|
+| `npm run format:check` | pass |
+| `npm run lint` | pass (one rule disabled on purpose, see `eslint.config.mjs`) |
+| `npm run typecheck` | pass |
+| `npm test` — 55 tests in 5 files against a real PostgreSQL database | 55 passed |
+| `npm run build` | pass |
+| `npm run e2e` — browser journey on live + sandbox servers, five sessions | 54 checks passed, 0 failed |
+| axe-core WCAG 2.1 A / AA on 14 screens (inside the journey) | 0 violations |
+| Data survives a server restart | confirmed: both orders still there after stopping and starting the live server |
+| GitHub Actions | see "Upload" below |
+
+Bugs found by these checks and fixed before upload: restricted roles had no access to a
+re-created schema; `bigint[]` columns arrived as strings so option groups did not render;
+the phone layout overflowed sideways; badge text contrast was 4.34:1; a forced-open
+period reported the wrong closing time; the "large order" explanation appeared for
+ordinary orders; the first version of the browser journey waited on text that is always
+on screen, so three of its checks proved nothing — they now watch the live status line.
+
+### Not verified
+- PWA installation on a real phone, the staff chime, full-screen mode and printing (built, no automated check).
+- Offline behaviour (cached menu notice, polling fallback) — built, exercised by hand only in part.
+- "Order again" — built; the cart re-validates it, but no automated test covers the button.
+- Several opening intervals in one day (breaks).
+- Deployment, backup and restore commands — written, not run on a real host.
+- Behaviour under load, and with more than one server process (rate limiting is per process).
+
+### Done / remaining
+
+| Area | Done | Remaining |
+|---|---|---|
+| Data & permissions | Schema, RLS, seed, migrations | Supabase move (needs the owner's decision) |
+| Menu | Browsing, options, search, favourites, availability toggle | Editing products, prices, categories, option groups, images |
+| Ordering & tracking | Cart → order → live tracking, cancel, arrival, history, re-order | Printable menu QR, rating |
+| Shop operation | Board, roles, ETA changes, handover, payment, pause, hour overrides, numbers | Editing weekly hours and exceptions, staff management, coupons, branding |
+| Loyalty | Earn once, redeem with hold, ledger, wallet | Manual adjustments by a manager |
+| Notifications | Live updates, toasts, page notifications, staff chime | Notification centre, Web Push |
+| Payment | Cash on pickup with staff confirmation | Gateway simulator |
+| Developer | Console, sandbox, test order, preview | Deeper diagnostics, log viewer |
+| Font | Fallback + integration point | Licensed Thmanyah files from the owner |
+
+### Open decisions for the owner
+1. **Backend:** stay on plain PostgreSQL, or create a Supabase project and move Auth / Realtime / Storage to it?
+2. **Font:** provide the Thmanyah files (see `docs/FONTS.md`), and confirm web embedding with Thmanyah before a public deployment.
+3. **Images:** keep the illustrations, or replace them with photographs he has the rights to?
+4. **SMS provider** for the customer verification code.
+
+### Upload
+Recorded after pushing — see the end of this file.
