@@ -14,4 +14,4 @@ next-env.d.ts
 .local/
 # Licensed font files are never committed (see docs/FONTS.md).
 fonts/
-public/fonts/licensed/
+public/fonts/

@@ -31,6 +31,16 @@ const seen = (page, text, timeout = 15000) =>
   page.getByText(text, { exact: false }).first().waitFor({ state: 'visible', timeout });
 async function shot(page, name) {
   if (!SHOTS) return;
+  // If the licensed brand font is installed, wait until it has actually been applied.
+  await page
+    .waitForFunction(
+      () =>
+        !document.querySelector('link[data-brand-font]') ||
+        [...document.fonts].some((f) => f.family.includes('Thmanyah') && f.status === 'loaded'),
+      null,
+      { timeout: 8000 },
+    )
+    .catch(() => undefined);
   // Let transient toasts leave so they do not cover the screen being documented.
   await page
     .waitForFunction(() => document.querySelectorAll('.toast').length === 0, null, { timeout: 9000 })
@@ -131,6 +141,32 @@ try {
   );
   check('no sandbox banner on the live site', (await customer.locator('.strip.sandbox').count()) === 0);
   await axe(customer, 'menu');
+
+  // The brand font is licensed and never committed: present on the owner's machine, absent in CI.
+  const fontSheet = await fetch(`${LIVE}/brand-font.css`);
+  const standalone = await fetch(`${LIVE}/fonts/licensed/thmanyahsans-Regular.woff2`);
+  check('licensed font files have no download address of their own', standalone.status === 404);
+  if (fontSheet.status === 200) {
+    await customer.waitForFunction(
+      () => [...document.fonts].some((f) => f.family.includes('Thmanyah') && f.status === 'loaded'),
+      null,
+      { timeout: 10000 },
+    );
+    const css = await fontSheet.text();
+    check('brand font: Thmanyah Sans is installed and applied', !/url\(\s*['"]?(\/|https?:)/.test(css));
+  } else {
+    const loaded = await customer.evaluate(() =>
+      [...document.fonts]
+        .filter((f) => f.status === 'loaded')
+        .map((f) => f.family)
+        .join(','),
+    );
+    check(
+      'brand font: not installed here — the declared fallback (Readex Pro) is in use',
+      loaded.includes('Readex') && !loaded.includes('Thmanyah'),
+      loaded,
+    );
+  }
   await shot(customer, '01-menu-ar');
 
   // The stepper always lists every status name, so waits look at the live status line only.

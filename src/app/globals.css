@@ -1,10 +1,10 @@
 /* Mawqid design system — "the hearth": warm paper, espresso ink, one ember accent. */
 
 :root {
-  /* The brand face. With licensed Thmanyah Sans files in public/fonts/licensed the
-     layout adds an @font-face named "Brand Sans"; otherwise this falls through to
-     Readex Pro, which is shipped with the app and is NOT Thmanyah. */
-  --font: 'Brand Sans', 'Readex Pro Variable', 'Segoe UI', Tahoma, system-ui, sans-serif;
+  /* The brand face is Thmanyah Sans. It is registered only when the owner has installed
+     the licensed files (docs/FONTS.md); otherwise this falls through to Readex Pro,
+     which ships with the app and is NOT Thmanyah. */
+  --font: 'Thmanyah Sans', 'Readex Pro Variable', 'Segoe UI', Tahoma, system-ui, sans-serif;
 
   --paper: #fbf4e6;
   --paper-2: #f4e8d2;

@@ -1,28 +1,59 @@
-# Brand font
+# Brand font — Thmanyah Sans
 
-The brief asks for **Thmanyah Sans**. Its licence (font.thmanyah.com/licenses, read on
-2 December 2026) allows free personal and commercial use, including in website and app
-interfaces, but it does **not** allow redistributing the font files — and a public
-GitHub repository is redistribution. The files are also only handed out through an
-e-mail form on the official site. So:
+The interface is designed for **Thmanyah Sans**. The font is licensed, so its files are
+**not in this repository and must never be added to it**.
 
-- **No Thmanyah file is in this repository**, and none must be added to it.
-- The app ships **Readex Pro** (SIL Open Font License) as a declared fallback. It is
-  not Thmanyah and is never called that anywhere in the interface.
+- With the files installed (below), the app uses Thmanyah Sans.
+- Without them — for example after a plain `git clone`, or in CI — it uses **Readex Pro**
+  (SIL Open Font License), which ships with the app. Readex Pro is a declared fallback;
+  it is not Thmanyah and is never called that.
 
-## Using the licensed font
+The screenshots in `docs/screens` were taken on the owner's set-up with the licensed
+font installed.
 
-1. Request the font from https://font.thmanyah.com with your own e-mail address.
-2. Convert the weights you need to `.woff2` and name them:
-   `brand-regular.woff2`, `brand-medium.woff2`, `brand-bold.woff2`.
-3. Put them in `public/fonts/licensed/` (git-ignored) on the machine that builds or runs the app.
-4. Restart. `src/app/layout.tsx` detects the files and registers them as the first
-   font of the interface; nothing else changes.
+## What the licence says, in short
 
-## One open licence question
+From the licence shipped with the font (`LICENSE.pdf`, © 2026 thmanyah Publishing and
+Distribution). This is a summary for developers, not legal advice — read the original.
 
-The licence permits embedding only inside a compiled or packaged product and forbids
-methods that let users extract the files. Serving `.woff2` files from a public URL is
-the normal way a website uses a font, but the licence text does not explicitly name it
-as permitted. Before a public deployment with the font, ask Ask@thmanyah.com to
-confirm, and keep their answer.
+- Allowed: personal and commercial use, including websites and applications.
+- Embedding in a website or web application is allowed **only as part of a compiled,
+  packaged or obfuscated product**.
+- Not allowed: redistributing, uploading or hosting the files for download; making them
+  available in a way that lets visitors extract them as font files, web embedding
+  included; modifying, converting into a derivative, or renaming; removing its notices.
+- The files are obtained only from the official site, https://font.thmanyah.com.
+
+## How this project follows it
+
+- `fonts/` is git-ignored. The files live only on the machine that runs the app.
+- The files are used **exactly as downloaded**: original names, no conversion, no
+  subsetting.
+- They are **not** under `public/` and have no address of their own —
+  `/fonts/licensed/…` answers 404 (checked by `npm run e2e`).
+- At run time `src/server/brandFont.ts` embeds them as data inside one generated
+  stylesheet, `/brand-font.css`, registered under the font's real name. The build output
+  (`.next`) never contains them.
+
+## Installing
+
+1. Get the font from https://font.thmanyah.com with your own e-mail address.
+2. Copy these three files, unchanged, from `thmanyahsans/woff2/` into `fonts/licensed/`
+   at the project root:
+
+   ```
+   fonts/licensed/thmanyahsans-Regular.woff2
+   fonts/licensed/thmanyahsans-Medium.woff2
+   fonts/licensed/thmanyahsans-Bold.woff2
+   ```
+
+3. Restart the server. `GET /brand-font.css` now answers 200 and the interface switches.
+
+## Before a public deployment
+
+Any font a browser can render can, with effort, be recovered from the page. Embedding
+it as data in a stylesheet is the usual way to meet a "packaged, not downloadable"
+condition, but whether it satisfies this particular licence is Thmanyah's call, not
+ours. **Ask ask@thmanyah.com to confirm before putting the font on a public site, and
+keep the answer.** Until then, use it on your own machines only; the public demo, if
+there is one, should run on the fallback.

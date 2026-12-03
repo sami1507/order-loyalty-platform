@@ -70,3 +70,29 @@ on screen, so three of its checks proved nothing — they now watch the live sta
 - First project commit `bdd77ce` pushed on 3 December 2026; the remote head was read back and matches.
 - GitHub Actions run [47042596636](https://github.com/sami1507/order-loyalty-platform/actions/runs/47042596636) on that commit: **success** — format, lint, typecheck, 55 tests, build and the 54-check browser journey all passed on GitHub's runner.
 - The repository description and topics could not be set from the build session (settings writes are blocked there); suggested text is in the session report.
+
+## Session 1, evening — the brand font
+
+The owner supplied his licensed copy of the Thmanyah family (with its `LICENSE.pdf`).
+
+- Read the licence shipped with the files. Two consequences: the files cannot go into
+  this public repository, and they must not be reachable as downloadable font files.
+- Replaced the first integration point (which expected renamed files under `public/`,
+  i.e. a download address) with `src/server/brandFont.ts`: the original, unmodified
+  files in the git-ignored `fonts/licensed/` are embedded as data in one generated
+  stylesheet, `/brand-font.css`, under the font's real name.
+- Loaded after first paint, so the page is not blocked by the font.
+- Screenshots in `docs/screens` retaken with the font applied.
+
+| Check | Result |
+|---|---|
+| `npm test` | 57 passed (two new tests for the font stylesheet) |
+| `npm run e2e` with the font installed | 56 passed — includes "Thmanyah Sans is installed and applied" and "licensed font files have no download address of their own" |
+| Build output searched for font data | none found in `.next/static` |
+| GitHub Actions (no font there, fallback path) | recorded below |
+
+Still open: Thmanyah's confirmation that this form of web embedding is acceptable
+before any public deployment with the font (`docs/FONTS.md`). The font files exist only
+in the build session's workspace and on the owner's machine; a new environment needs
+them supplied again.
+
