@@ -102,3 +102,58 @@ before any public deployment with the font (`docs/FONTS.md`). The font files exi
 in the build session's workspace and on the owner's machine; a new environment needs
 them supplied again.
 
+## Session 2 — Monday 7 December 2026 — the menu editor
+
+Branch `feat/menu-management`, opened as a pull request against `main`. Not merged, not deployed.
+
+### Why this first
+The largest open gap in the acceptance list (7.5): the shop could switch a product off, but
+could not change a price, a name, a category or an option without a developer. The order
+service of the LOCO proposal (`sami1507/nidaaqueue`, branch `orders`, commit `b7bf1a0`) was
+read as the reference for this domain. What was taken from it, adapted to this stack:
+
+| From the reference | Here |
+|---|---|
+| The owner's price / availability change names the version it saw; a change made elsewhere is not overwritten (`setMenuItem`, `stale_menu`) | `version` on products, options and categories; a stale save answers 409 `stale_menu` and the form reopens on the newer copy |
+| Every menu change is logged with the values before and after (`menu_changes`) | `audit_log` rows `product.create / update / archive / restore`, `option.update`, `category.create / update`, changed fields only |
+| An order keeps its own copy of lines and prices; later menu changes never touch it | Already true here (`order_items` snapshot); now proven against the editor by tests and the browser journey |
+| Role decides on the server what may be done | `requireLead` in `src/server/menuAdmin.ts`; cashier and prep get 403 |
+
+Not taken: its in-memory menu file, PIN sign-in and single-process cache — this project's
+PostgreSQL tables, accounts and row-level security are the stronger base. No code, images or
+fonts were copied from the reference.
+
+### Built
+- Migration `0004_menu_management.sql`: `version` on `products`, `options`, `categories`; `products.archived_at`; a partial index. Additive; manual undo steps are in its header.
+- `src/server/menuAdmin.ts`: read model for the editor; create / update / archive products; update options; create / update categories. Validates that category, station, option groups and picture belong to the shop, and that no allowed combination of options can take a price below zero.
+- `GET` and `POST /api/staff/menu` with zod schemas (lengths, ranges, version required for edits).
+- Archived products leave the public menu and are refused by the cart; counted-stock movements and the sold-out toggle bump the product version, so a form opened before them cannot overwrite a newer stock figure.
+- `/staff/menu` screen (Arabic and English, phone to desktop): search, category filter, product form, options tab, categories tab; loading, empty, error and conflict states; a "Menu" tab for the manager and the owner only.
+
+### Verified in this session (cloud workspace: Node 22.23, PostgreSQL 16, Chrome)
+
+| Check | Result |
+|---|---|
+| Baseline before any change, commit `c5f942e` | format, lint, typecheck pass; 57 tests pass; build pass; browser journey 56 passed, 0 failed |
+| `npm run format:check`, `npm run lint`, `npm run typecheck` | pass |
+| `npm test` | 75 passed in 7 files (18 new in `tests/menu-admin.test.ts`) |
+| `npm run build` | pass |
+| `npm run e2e` on freshly reset live + sandbox databases | 76 passed, 0 failed (20 new checks under "Menu editor") |
+| axe-core WCAG 2.1 A / AA on the editor list and the product form | 0 violations |
+| Editor at 390, 820 and 1280 px wide, Arabic and English | no sideways scrolling, no console errors |
+
+Bugs found by these checks and fixed before the pull request: an order for a product with
+unlimited stock bumped its version, so the manager's next save was refused for no reason;
+after a refused save the form stayed on the outdated copy; the count inside a selected filter
+chip failed colour contrast.
+
+### Not verified
+- The licensed font is not in this workspace: screenshots 16 and 17 show the fallback font, the older ones were left untouched.
+- The editor on a real phone or with a screen reader (automated checks only).
+- The migration against a database holding real orders (it ran on freshly seeded databases only).
+- GitHub Actions for this branch — see the pull request for the run.
+
+### Still open in this area
+Photo upload (needs the storage decision), creating option groups and adding / removing
+options, re-ordering, and the coupon / weekly-hours / staff / branding screens.
+

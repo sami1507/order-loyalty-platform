@@ -21,6 +21,7 @@ interface ProductRow {
   max_per_order: number | null;
   stock_qty: number | null;
   category_visible: boolean;
+  archived: boolean;
 }
 interface OptionRow {
   id: number;
@@ -57,7 +58,8 @@ export async function quoteCart(
     (
       await query<ProductRow>(
         `select p.id, p.name_ar, p.name_en, p.price_minor, p.station_code, p.prep_minutes, p.is_available,
-                p.max_per_order, p.stock_qty, c.is_visible as category_visible
+                p.max_per_order, p.stock_qty, c.is_visible as category_visible,
+                p.archived_at is not null as archived
            from products p join categories c on c.id = p.category_id
           where p.shop_id = $1 and p.id = any ($2::bigint[])`,
         [branch.shop_id, productIds],
@@ -89,7 +91,7 @@ export async function quoteCart(
       return;
     }
     const wanted = totalQty.get(product.id)!;
-    if (!product.is_available || !product.category_visible) {
+    if (!product.is_available || !product.category_visible || product.archived) {
       issues.push({ code: 'product_unavailable', line: index, productId: product.id });
     } else if (product.stock_qty !== null && product.stock_qty < wanted) {
       issues.push({

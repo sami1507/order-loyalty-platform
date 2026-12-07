@@ -71,15 +71,15 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 ### 3 · Menu
 | # | Requirement | Status | Evidence / note |
 |---|---|---|---|
-| 3.1 | Eight categories, sortable / hideable | 🟡 | In the database; no editing screen |
+| 3.1 | Eight categories, sortable / hideable | 🟡 | Add, rename, hide ✅ (`tests/menu-admin` "hides a category together with its products…"); re-ordering has no screen |
 | 3.2 | Product image, description, price, availability, prep time, station | ✅ | Seed + menu API |
 | 3.3 | Ingredients / allergens set by the shop, never invented | ✅ | Fields exist and are empty; the app says so instead of guessing |
 | 3.4 | Required / optional option groups with limits and prices | ✅ | `tests/pricing` "reports each problem on the line it belongs to" |
 | 3.5 | Search, filters, favourites, featured | ✅ | Menu page; favourites are per device |
 | 3.6 | Options change the price and show in cart and kitchen ticket | ✅ | e2e "options change the price…", "kitchen screen is filtered…" |
-| 3.7 | Sold-out products and options cannot be ordered | 🟡 | Product toggle ✅ (`tests/api`); option toggle has no screen |
+| 3.7 | Sold-out products and options cannot be ordered | ✅ | Product toggle (`tests/api`); option toggle in the menu editor (`tests/menu-admin` "marks an option unavailable…") |
 | 3.8 | Quantity limits and limited stock | ✅ | `tests/orders` "sells the last piece to exactly one of two…" |
-| 3.9 | Past orders unaffected by later edits | ✅ | `tests/orders` "keeps what was ordered when the product is renamed…" |
+| 3.9 | Past orders unaffected by later edits | ✅ | `tests/orders` "keeps what was ordered when the product is renamed…"; `tests/menu-admin` "never rewrites an order that was already placed"; e2e "a placed order keeps its own name, price and total" |
 
 ### 4 · Customer journey
 | # | Requirement | Status | Evidence / note |
@@ -123,7 +123,7 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 | 7.2 | Accept / reject with reason | ✅ | e2e |
 | 7.3 | Status columns, search, station filter, late warning, full screen | 🟡 | Built; sorting options not built; full screen not tested |
 | 7.4 | Separate permissions: owner, manager, cashier, prep | ✅ | `tests/orders` "separates what each role may do" |
-| 7.5 | Manage menu, images, prices, extras, coupons, hours, identity, staff | ⬜ | Only product availability, pause and hour overrides are editable today |
+| 7.5 | Manage menu, images, prices, extras, coupons, hours, identity, staff | 🟡 | Menu editor ✅: products, prices, categories, option prices and availability, archive / restore, with role checks, edit conflicts and audit (`tests/menu-admin`, 18 tests; e2e "Menu editor"). Pictures: bundled illustrations only — upload needs file storage. Not built: new option groups, coupons, weekly hours, identity, staff |
 | 7.6 | Manager dashboard with real numbers | ✅ | e2e "the dashboard counts come from stored orders" |
 | 7.7 | Browser-printable receipt | 🟡 | Built; print output not verified |
 | 7.8 | Public number screen without personal data | ✅ | `tests/orders`, e2e |

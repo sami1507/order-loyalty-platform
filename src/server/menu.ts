@@ -36,7 +36,7 @@ export async function getMenu(shopId: number, db: Db = pool): Promise<Menu> {
                         from product_option_groups pg where pg.product_id = p.id), '{}') as group_ids
        from products p
        join categories c on c.id = p.category_id and c.is_visible
-      where p.shop_id = $1
+      where p.shop_id = $1 and p.archived_at is null
       order by c.sort, p.sort, p.id`,
     [shopId],
     db,

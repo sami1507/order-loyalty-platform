@@ -198,7 +198,10 @@ export async function placeOrder(input: PlaceOrderInput) {
     for (const l of quote.lines) perProduct.set(l.productId, (perProduct.get(l.productId) ?? 0) + l.qty);
     for (const [productId, qty] of perProduct) {
       const res = await db.query(
-        `update products set stock_qty = stock_qty - $2, updated_at = now()
+        `update products
+            set stock_qty = stock_qty - $2, updated_at = now(),
+                -- only a product with counted stock actually changes here
+                version = version + (stock_qty is not null)::int
           where id = $1 and (stock_qty is null or stock_qty >= $2)`,
         [productId, qty],
       );
@@ -441,7 +444,7 @@ async function closeOrder(
   // Nothing was cooked yet: put limited items back on the shelf.
   if (order.status === 'pending' || order.status === 'accepted') {
     await db.query(
-      `update products p set stock_qty = p.stock_qty + i.qty
+      `update products p set stock_qty = p.stock_qty + i.qty, version = p.version + 1
          from (select product_id, sum(qty) as qty from order_items where order_id = $1 group by product_id) i
         where p.id = i.product_id and p.stock_qty is not null`,
       [order.id],

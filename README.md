@@ -15,7 +15,7 @@ default, English complete.
 
 ![Cashier board](docs/screens/08-board-arrived.png)
 
-More in [`docs/screens`](docs/screens): cart, checkout, manager screen, number screen, account, developer console.
+More in [`docs/screens`](docs/screens): cart, checkout, manager screen, menu editor (16, 17 — taken on the fallback font), number screen, account, developer console.
 
 ## What works today
 
@@ -34,11 +34,13 @@ More in [`docs/screens`](docs/screens): cart, checkout, manager screen, number s
 - Roles: owner, manager, cashier, prep (kitchen / bar). Prep staff see and finish their own station only.
 - Accept, reject with reason, move the promised time (+5 / +10 / manual with reason), hand over against the pickup code, confirm cash.
 - Manager screen: today's numbers from stored orders, pause / resume orders, force open or closed for a set time with a reason, product availability, change log.
+- Menu editor (`/staff/menu`, manager and owner): add and edit products — names and descriptions in both languages, price, category, preparation station and time, stock, per-order limit, picture, featured, which option groups apply — archive and restore them; rename and re-price options or mark them unavailable; add, rename and hide categories. Two screens editing the same item cannot overwrite each other, and every change is written to the change log with the values before and after.
 - Public number screen with order numbers only.
 
 **Rules enforced on the server**
 - Opening hours from the database clock in the shop's time zone, including nights past midnight, daylight-saving changes, dated exceptions and manager overrides. Re-checked when an order is submitted.
 - A changed price or sold-out item between cart and submit is refused and shown again for confirmation.
+- Menu edits are checked on the server: role, the shop the category / station / option group belongs to, and that no combination of options can take a price below zero. An order already placed keeps its own copy of names, prices and options, whatever is edited or archived later.
 - A double tap or a retry returns the same order, never a second one.
 - The last piece of a limited item goes to exactly one of two simultaneous customers.
 - Loyalty points are granted once, only after the order is both handed over and paid, in either order. Redeemed points are held, then committed or released — never spent twice.
@@ -50,9 +52,12 @@ More in [`docs/screens`](docs/screens): cart, checkout, manager screen, number s
 
 ## Not built yet
 
-Editing screens for the menu, prices, option groups, coupons, weekly hours, branding and
-staff; Web Push and a notification centre; a payment-gateway simulator; ratings; a
-printable menu QR; SMS delivery of the verification code. See `PLAN.md`.
+Uploading product photos (needs file storage — the editor offers the bundled
+illustrations only); creating option groups and adding or removing options inside one
+(existing options can be renamed, re-priced and switched off); re-ordering products and
+categories; editing screens for coupons, weekly hours, branding and staff; Web Push and a
+notification centre; a payment-gateway simulator; ratings; a printable menu QR; SMS
+delivery of the verification code. See `PLAN.md`.
 
 ## Run it
 
@@ -115,7 +120,7 @@ because no SMS provider is connected.
 ## Checks
 
 ```bash
-npm run check     # format, lint, typecheck, 57 tests against TEST_DATABASE_URL, build
+npm run check     # format, lint, typecheck, 75 tests against TEST_DATABASE_URL, build
 ```
 
 Browser journey (needs both servers running on freshly reset databases):
@@ -123,14 +128,17 @@ Browser journey (needs both servers running on freshly reset databases):
 ```bash
 npm run build && npm run db:reset && npm run db:reset:sandbox
 npm run start &  npm run start:sandbox &
-npm run e2e                # 56 checks; add `-- --shots` to rewrite docs/screens
+npm run e2e                # 76 checks; add `-- --shots` to rewrite docs/screens
 ```
 
 It drives five separate browser sessions — customer on a phone, cashier, kitchen, bar,
 public screen — through order, acceptance, a time change, arrival, readiness, handover
 and payment, then switches to English, signs a customer in, and proves that a sandbox
-test order never reaches the live database. Fourteen screens are checked with axe-core
-(WCAG 2.1 A / AA). The same steps run in GitHub Actions.
+test order never reaches the live database. It ends in the menu editor: the manager
+renames and re-prices a product, the customer's menu shows it, an order is placed and
+accepted at the new price, a second screen's conflicting save is refused, and the order
+keeps its name and price after the product is re-priced again and archived. Sixteen
+screens are checked with axe-core (WCAG 2.1 A / AA). The same steps run in GitHub Actions.
 
 ## How it is put together
 
@@ -160,6 +168,7 @@ Not yet exercised on a real host — treat this as the intended procedure.
 - Set `DEMO_MODE=false` for real customers. Staff then sign in with passwords only, and customer phone verification stays unavailable until an SMS provider is connected.
 - Serve over HTTPS (session cookies become `Secure`). The reverse proxy must not buffer `text/event-stream` responses.
 - Deploy: `npm ci && npm run build && npm run db:migrate`, then restart both services.
+- Migrations only add to the schema so far. `0004_menu_management.sql` (versions and archiving for the menu editor) carries its manual undo steps in its header; take a backup before migrating a database that holds real orders, and roll back by restoring it or by running those steps and redeploying the previous build.
 - Backup: `pg_dump --format=custom --file=olp_live_$(date +%F).dump "$DATABASE_URL"`
 - Restore into an empty database: `pg_restore --clean --if-exists --no-owner --dbname="$DATABASE_URL" olp_live_YYYY-MM-DD.dump`
 - The schema is plain PostgreSQL with row-level security, written so it can be moved to Supabase; that move has not been made.
@@ -184,8 +193,10 @@ Not yet exercised on a real host — treat this as the intended procedure.
 - **الخادم يتحقق من كل شيء:** الأسعار، ساعات العمل بتوقيت المحل، عدم تكرار الطلب، آخر قطعة، ومنح النقاط مرة واحدة بعد التسليم وتأكيد الدفع معًا.
 - **المطوّر:** لوحة للقراءة في البيئة الحية، وبيئة تجريبية بقاعدة بيانات وجلسات مستقلة وأرقام تبدأ بـ `TEST-`.
 
-**الحالة:** الرحلة الأساسية مكتملة ومفحوصة آليًا؛ شاشات إدارة المنيو والأسعار والكوبونات
-والموظفين، وإشعارات Web Push، ومحاكي بوابة الدفع لم تُبنَ بعد. التفاصيل في `PLAN.md`
+**الحالة:** الرحلة الأساسية مكتملة ومفحوصة آليًا، ومعها محرر المنيو للمدير والمالك
+(الأصناف والأسعار والتصنيفات وأسعار الخيارات وتوفرها والأرشفة). لم يُبنَ بعد: رفع صور
+خاصة بالمحل، وإنشاء مجموعات خيارات جديدة، وشاشات الكوبونات وساعات العمل والموظفين،
+وإشعارات Web Push، ومحاكي بوابة الدفع. التفاصيل في `PLAN.md`
 و`PROGRESS.md`، وأدلة الأدوار في `docs/GUIDES.md`. «مَوقِد» علامة تجريبية بعنوان تجريبي
 وليست محلًا حقيقيًا. الواجهة مصمَّمة لخط ثمانية، وملفاته غير موجودة في هذا المستودع لأن
 ترخيصه يمنع إعادة توزيعها؛ من ينسخ المستودع يرى الخط البديل المعلن (Readex Pro)،
