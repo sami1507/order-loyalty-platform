@@ -1161,6 +1161,204 @@ table.plain td {
   text-align: start;
 }
 
+/* ------------------------------------------------------------ menu editor --- */
+.madmin-count {
+  font-weight: 400;
+}
+.madmin-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.madmin-tools .search {
+  flex: 1 1 240px;
+}
+.madmin-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.madmin-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--card);
+}
+.madmin-row.off {
+  border-style: dashed;
+  background: transparent;
+}
+.madmin-thumb {
+  width: 64px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--paper);
+}
+.madmin-thumb.none {
+  display: grid;
+  place-items: center;
+  color: var(--ink-2);
+  border: 1px dashed var(--line);
+}
+.madmin-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.madmin-main strong {
+  overflow-wrap: anywhere;
+}
+.madmin-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.madmin-tags:empty {
+  display: none;
+}
+.madmin-price {
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .madmin-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .madmin-row > .btn {
+    grid-column: 1 / -1;
+  }
+}
+.madmin-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.madmin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+.madmin-grid.three {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: start;
+}
+.madmin-set {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.madmin-set legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+.madmin-checks {
+  display: grid;
+  gap: 2px;
+}
+.madmin-check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: var(--tap);
+  cursor: pointer;
+}
+.madmin-check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--ember);
+}
+.madmin-pics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+}
+.madmin-pic {
+  position: relative;
+  cursor: pointer;
+}
+.madmin-pic-box {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink-2);
+  object-fit: cover;
+}
+.madmin-pic input:checked + .madmin-pic-box {
+  border-color: var(--ember);
+  box-shadow: 0 0 0 2px var(--ember);
+}
+.madmin-pic input:focus-visible + .madmin-pic-box {
+  outline: 3px solid var(--saffron);
+  outline-offset: 3px;
+}
+.madmin-archive {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.madmin-archive p {
+  flex: 1 1 220px;
+}
+.madmin-opt {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(84px, 0.6fr) minmax(96px, auto) auto;
+  gap: 10px;
+  align-items: center;
+}
+.madmin-wide {
+  grid-column: 1 / -1;
+}
+/* Field captions: the column headings do this job on wide screens. */
+.madmin-cap {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .madmin-opt .madmin-cap {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    font-size: 0.85rem;
+  }
+  .madmin-opt {
+    grid-template-columns: 1fr 1fr;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .madmin-opt.head {
+    display: none;
+  }
+}
+
 /* --------------------------------------------------- public number screen --- */
 .display {
   min-height: 100dvh;

@@ -27,6 +27,7 @@ import {
   setProductAvailability,
 } from './manage';
 import { getMenu } from './menu';
+import { archiveProduct, menuAdmin, saveCategory, saveOption, saveProduct } from './menuAdmin';
 import {
   acceptOrder,
   adjustEta,
@@ -192,6 +193,70 @@ const manageSchema = z.discriminatedUnion('action', [
     productId: z.number().int().positive(),
     isAvailable: z.boolean(),
   }),
+]);
+
+// The menu editor. Lengths and ranges are checked here; what belongs to which shop is checked in menuAdmin.ts.
+const menuName = z.string().trim().min(1).max(80);
+const menuText = z
+  .string()
+  .trim()
+  .max(400)
+  .nullish()
+  .transform((v) => v || null);
+const menuVersion = z.number().int().positive();
+const menuSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('product.save'),
+      id: z.number().int().positive().optional(),
+      version: menuVersion.optional(),
+      nameAr: menuName,
+      nameEn: menuName,
+      descAr: menuText,
+      descEn: menuText,
+      priceMinor: z.number().int().min(0).max(1_000_000),
+      categoryId: z.number().int().positive(),
+      stationCode: z.string().regex(/^[a-z]{2,16}$/),
+      image: z.string().max(120).nullable(),
+      isAvailable: z.boolean(),
+      isFeatured: z.boolean(),
+      prepMinutes: z.number().int().min(0).max(120),
+      stockQty: z.number().int().min(0).max(100_000).nullable(),
+      maxPerOrder: z.number().int().min(1).max(50).nullable(),
+      groupIds: z.array(z.number().int().positive()).max(20),
+    })
+    .refine((v) => v.id === undefined || v.version !== undefined, {
+      path: ['version'],
+      message: 'A saved product is edited by version.',
+    }),
+  z.object({
+    action: z.literal('product.archive'),
+    id: z.number().int().positive(),
+    version: menuVersion,
+    archived: z.boolean(),
+  }),
+  z.object({
+    action: z.literal('option.save'),
+    id: z.number().int().positive(),
+    version: menuVersion,
+    nameAr: menuName,
+    nameEn: menuName,
+    priceDeltaMinor: z.number().int().min(-100_000).max(100_000),
+    isAvailable: z.boolean(),
+  }),
+  z
+    .object({
+      action: z.literal('category.save'),
+      id: z.number().int().positive().optional(),
+      version: menuVersion.optional(),
+      nameAr: menuName,
+      nameEn: menuName,
+      isVisible: z.boolean(),
+    })
+    .refine((v) => v.id === undefined || v.version !== undefined, {
+      path: ['version'],
+      message: 'A saved category is edited by version.',
+    }),
 ]);
 
 // ----------------------------------------------------------------- routes ---
@@ -455,6 +520,39 @@ const routes: [method: 'GET' | 'POST', pattern: string, handler: Handler][] = [
           break;
       }
       return manageOverview(staff);
+    },
+  ],
+
+  // ---- the menu editor (manager and owner) ---------------------------------
+  ['GET', '/api/staff/menu', async (ctx) => menuAdmin(await currentStaff(ctx))],
+  [
+    'POST',
+    '/api/staff/menu',
+    async (ctx) => {
+      const staff = await currentStaff(ctx);
+      const body = await ctx.body(menuSchema);
+      let id: number | undefined;
+      switch (body.action) {
+        case 'product.save': {
+          const { action: _action, ...input } = body;
+          id = (await saveProduct(staff, input)).id;
+          break;
+        }
+        case 'product.archive':
+          await archiveProduct(staff, body.id, body.version, body.archived);
+          break;
+        case 'option.save': {
+          const { action: _action, ...input } = body;
+          await saveOption(staff, input);
+          break;
+        }
+        case 'category.save': {
+          const { action: _action, ...input } = body;
+          id = (await saveCategory(staff, input)).id;
+          break;
+        }
+      }
+      return { id: id ?? null, menu: await menuAdmin(staff) };
     },
   ],
 

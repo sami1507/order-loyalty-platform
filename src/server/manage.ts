@@ -4,11 +4,11 @@ import type { StaffCtx } from './orders';
 import { branchById, openState } from './shop';
 
 const isLead = (staff: StaffCtx) => staff.role === 'owner' || staff.role === 'manager';
-function requireLead(staff: StaffCtx) {
+export function requireLead(staff: StaffCtx) {
   if (!isLead(staff)) throw forbidden('role_required', 'Only a manager or the owner can do this.');
 }
 
-async function audit(
+export async function audit(
   db: { query: (text: string, params: unknown[]) => Promise<unknown> },
   staff: StaffCtx,
   action: string,
@@ -118,10 +118,10 @@ export async function setProductAvailability(staff: StaffCtx, productId: number,
       db,
     );
     if (!before) throw notFound('Product');
-    await db.query('update products set is_available = $2, updated_at = now() where id = $1', [
-      productId,
-      isAvailable,
-    ]);
+    await db.query(
+      'update products set is_available = $2, version = version + 1, updated_at = now() where id = $1',
+      [productId, isAvailable],
+    );
     await audit(db, staff, 'product.availability', 'product', productId, null, before, {
       is_available: isAvailable,
     });
@@ -172,7 +172,7 @@ export async function manageOverview(staff: StaffCtx) {
   }>(
     `select p.id, p.name_ar, p.name_en, p.is_available, p.stock_qty, c.name_ar as category_ar, c.name_en as category_en
        from products p join categories c on c.id = p.category_id
-      where p.shop_id = $1 order by c.sort, p.sort, p.id`,
+      where p.shop_id = $1 and p.archived_at is null order by c.sort, p.sort, p.id`,
     [branch.shop_id],
   );
   const hours = await query<{ weekday: number; opens: string; closes: string }>(

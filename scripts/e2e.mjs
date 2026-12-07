@@ -493,6 +493,147 @@ try {
     (await liveDev.getByRole('button', { name: 'أرسل طلب اختبار' }).count()) === 0,
   );
   await shot(liveDev, '15-developer-live');
+
+  // ----------------------------------------------------------- menu editor ---
+  {
+    step(
+      'Menu editor: the manager changes a product → the customer sees it, orders it → the shop receives it',
+    );
+    const office = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const editor = await office.newPage();
+    await editor.goto(`${LIVE}/staff`);
+    await editor.locator('[data-demo="manager@mawqid.demo"]').click();
+    await editor.getByRole('link', { name: 'المنيو', exact: true }).click();
+    await editor.locator('.madmin-list').waitFor();
+    await axe(editor, 'menu editor');
+    await shot(editor, '16-menu-editor');
+
+    await editor.getByRole('searchbox').fill('Brownie');
+    check('search narrows the list to one product', (await editor.locator('.madmin-row').count()) === 1);
+    await editor.locator('.madmin-row .btn').click();
+    const form = editor.locator('dialog[open] .madmin-form');
+    await form.waitFor();
+    await axe(editor, 'menu editor form');
+    await shot(editor, '17-menu-editor-form');
+    await form.locator('input[lang="ar"]').fill('براوني بالجوز');
+    await form.locator('input[inputmode="decimal"]').fill('19.5');
+    await form.getByRole('button', { name: 'حفظ' }).click();
+    await editor.locator('dialog[open]').waitFor({ state: 'detached' });
+    await seen(editor, 'براوني بالجوز');
+    check(
+      'the saved price shows in the editor',
+      ((await editor.locator('.madmin-row .madmin-price').textContent()) ?? '').includes('19.50'),
+    );
+
+    const visitor = await (
+      await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true })
+    ).newPage();
+    await visitor.goto(LIVE);
+    const card = visitor.locator('article.product', { hasText: 'براوني بالجوز' }).first();
+    await card.waitFor();
+    check(
+      'the customer menu shows the new name and price',
+      ((await card.locator('.price').textContent()) ?? '').includes('19.50'),
+    );
+
+    const guest = client(LIVE);
+    const brownie = (await guest('/api/menu')).body.products.find((p) => p.slug === 'brownie');
+    const lines = [{ productId: brownie.id, qty: 2, optionIds: [] }];
+    const quoted = (await guest('/api/quote', { lines })).body.quote;
+    check('the server prices the cart with the new price', quoted.subtotalMinor === 3900);
+    const placed = await guest('/api/orders', {
+      lines,
+      contactName: 'Menu Test',
+      contactPhone: '050-555 0199',
+      expectedTotalMinor: quoted.totalMinor,
+      idempotencyKey: crypto.randomUUID(),
+      locale: 'ar',
+    });
+    check(
+      'the order is accepted by the server',
+      placed.status === 201,
+      JSON.stringify(placed.body).slice(0, 200),
+    );
+    const lead = client(LIVE);
+    await lead('/api/staff/login', { demo: 'manager@mawqid.demo' });
+    const onBoard = (await lead('/api/staff/orders')).body.orders.find(
+      (o) => o.code === placed.body.order.code,
+    );
+    check(
+      'the order reaches the shop board with the edited name',
+      onBoard?.items?.[0]?.nameAr === 'براوني بالجوز',
+    );
+    const accepted = await lead(`/api/staff/orders/${placed.body.order.id}`, { action: 'accept' });
+    check('staff move it forward', accepted.status === 200);
+
+    // The price moves again and the product is archived: the order above must not change.
+    await editor.locator('.madmin-row .btn').click();
+    await form.waitFor();
+    // Meanwhile a second manager screen changes the same product: this save must not overwrite it.
+    const menuNow = (await lead('/api/staff/menu')).body;
+    const theirs = menuNow.products.find((p) => p.slug === 'brownie');
+    const other = await lead('/api/staff/menu', { action: 'product.save', ...theirs, prepMinutes: 9 });
+    check('a second screen saves first', other.status === 200, JSON.stringify(other.body).slice(0, 200));
+    await form.locator('input[inputmode="decimal"]').fill('99');
+    await form.getByRole('button', { name: 'حفظ' }).click();
+    await seen(editor, 'عدّل شخص آخر هذا العنصر');
+    const afterClash = (await lead('/api/staff/menu')).body.products.find((p) => p.slug === 'brownie');
+    check(
+      'an outdated save is refused and the newer copy is kept',
+      afterClash.priceMinor === 1950 && afterClash.prepMinutes === 9,
+    );
+    check(
+      'the form reopens on the newer copy',
+      (await form.locator('input[inputmode="decimal"]').inputValue()) === '19.50',
+    );
+    await form.locator('input[inputmode="decimal"]').fill('23');
+    await form.getByRole('button', { name: 'حفظ' }).click();
+    await editor.locator('dialog[open]').waitFor({ state: 'detached' });
+    check(
+      'the retry on the newer copy is saved',
+      ((await editor.locator('.madmin-row .madmin-price').textContent()) ?? '').includes('23'),
+    );
+    await editor.locator('.madmin-row .btn').click();
+    await form.waitFor();
+    await form.getByRole('button', { name: 'أرشفة الصنف' }).click();
+    await editor.locator('dialog[open]').waitFor({ state: 'detached' });
+    await editor.getByRole('button', { name: /^المؤرشفة/ }).click();
+    await editor.locator('.madmin-row.off').waitFor();
+    check('the archived product stays in the editor, under "Archived"', true);
+    const kept = (await guest(`/api/track/${placed.body.trackingToken}`)).body.order;
+    check(
+      'a placed order keeps its own name, price and total',
+      kept.items[0].nameAr === 'براوني بالجوز' &&
+        kept.items[0].unitPriceMinor === 1950 &&
+        kept.subtotalMinor === 3900,
+      JSON.stringify(kept.items[0]).slice(0, 200),
+    );
+    check('status moved for the customer too', kept.status === 'accepted');
+    check(
+      'an archived product leaves the public menu',
+      !(await guest('/api/menu')).body.products.some((p) => p.slug === 'brownie'),
+    );
+    const refused = (await guest('/api/quote', { lines })).body.quote;
+    check(
+      '…and can no longer be ordered',
+      refused.issues.some((i) => i.code === 'product_unavailable'),
+    );
+
+    const till = client(LIVE);
+    await till('/api/staff/login', { demo: 'cashier@mawqid.demo' });
+    check('a cashier cannot open the menu editor API', (await till('/api/staff/menu')).status === 403);
+    check(
+      '…or change a price',
+      (
+        await till('/api/staff/menu', {
+          action: 'product.archive',
+          id: brownie.id,
+          version: 1,
+          archived: false,
+        })
+      ).status === 403,
+    );
+  }
 } catch (err) {
   failures.push(`crashed: ${err.message.split('\n')[0]}`);
   console.error(err);
