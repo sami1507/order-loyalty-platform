@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { OpenState } from '@/shared/types';
 import { api, ApiError } from '../api';
@@ -171,7 +172,14 @@ function Manage() {
             )}
           </div>
         )}
-        <h3 className="h2">{t('manage.hours')}</h3>
+        <div className="spread">
+          <h3 className="h2">{t('manage.hours')}</h3>
+          {data.canManage && (
+            <Link href="/staff/settings" className="btn sm">
+              {t('set.editHours')}
+            </Link>
+          )}
+        </div>
         <table className="plain">
           <tbody>
             {[0, 1, 2, 3, 4, 5, 6].map((day) => (

@@ -29,6 +29,14 @@ import {
 import { getMenu } from './menu';
 import { archiveProduct, menuAdmin, saveCategory, saveOption, saveProduct } from './menuAdmin';
 import {
+  asSettingsError,
+  deleteException,
+  saveCoupon,
+  saveException,
+  saveWeek,
+  shopSettings,
+} from './shopSettings';
+import {
   acceptOrder,
   adjustEta,
   cancelByCustomer,
@@ -260,6 +268,53 @@ const menuSchema = z.discriminatedUnion('action', [
 ]);
 
 // ----------------------------------------------------------------- routes ---
+
+// Shop settings. Shapes are checked here; overlaps, dates and who owns what are checked in shopSettings.ts.
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const settingsSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('coupon.save'),
+      id: z.number().int().positive().optional(),
+      version: z.number().int().positive().optional(),
+      code: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .regex(/^[A-Z0-9]{3,20}$/),
+      kind: z.enum(['percent', 'amount']),
+      value: z.number().int().min(1).max(1_000_000),
+      minSubtotalMinor: z.number().int().min(0).max(1_000_000),
+      maxUses: z.number().int().min(1).max(1_000_000).nullable(),
+      startsOn: isoDate.nullable(),
+      endsOn: isoDate.nullable(),
+      isActive: z.boolean(),
+    })
+    .refine((v) => v.id === undefined || v.version !== undefined, {
+      path: ['version'],
+      message: 'A saved coupon is edited by version.',
+    }),
+  z.object({
+    action: z.literal('hours.save'),
+    signature: z.string().min(1).max(64),
+    days: z.array(z.array(z.object({ opens: hhmm, closes: hhmm })).max(3)).length(7),
+  }),
+  z.object({
+    action: z.literal('exception.save'),
+    date: isoDate,
+    isClosed: z.boolean(),
+    opens: hhmm.nullable(),
+    closes: hhmm.nullable(),
+    note: z
+      .string()
+      .trim()
+      .max(120)
+      .nullish()
+      .transform((v) => v || null),
+  }),
+  z.object({ action: z.literal('exception.delete'), date: isoDate }),
+]);
 
 const routes: [method: 'GET' | 'POST', pattern: string, handler: Handler][] = [
   // ---- public -------------------------------------------------------------
@@ -553,6 +608,41 @@ const routes: [method: 'GET' | 'POST', pattern: string, handler: Handler][] = [
         }
       }
       return { id: id ?? null, menu: await menuAdmin(staff) };
+    },
+  ],
+
+  // ---- shop settings: coupons, weekly hours, dated exceptions (manager and owner) ----
+  ['GET', '/api/staff/settings', async (ctx) => shopSettings(await currentStaff(ctx))],
+  [
+    'POST',
+    '/api/staff/settings',
+    async (ctx) => {
+      const staff = await currentStaff(ctx);
+      const body = await ctx.body(settingsSchema);
+      let id: number | null = null;
+      try {
+        switch (body.action) {
+          case 'coupon.save': {
+            const { action: _action, ...input } = body;
+            id = (await saveCoupon(staff, input)).id;
+            break;
+          }
+          case 'hours.save':
+            await saveWeek(staff, { signature: body.signature, days: body.days });
+            break;
+          case 'exception.save': {
+            const { action: _action, ...input } = body;
+            await saveException(staff, input);
+            break;
+          }
+          case 'exception.delete':
+            await deleteException(staff, body.date);
+            break;
+        }
+      } catch (err) {
+        throw asSettingsError(err);
+      }
+      return { id, settings: await shopSettings(staff) };
     },
   ],
 
