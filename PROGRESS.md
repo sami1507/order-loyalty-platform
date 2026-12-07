@@ -157,3 +157,43 @@ chip failed colour contrast.
 Photo upload (needs the storage decision), creating option groups and adding / removing
 options, re-ordering, and the coupon / weekly-hours / staff / branding screens.
 
+## Session 3 — Monday 7 December 2026, evening — shop settings
+
+Branch `feat/shop-settings`, stacked on `feat/menu-management` (pull request #1, still
+open). It is stacked rather than cut from `main` because both changes extend the same
+files (routes, dictionary, staff navigation, styles); from `main` the two would conflict.
+Nothing here was pushed to `main` and nothing was merged.
+
+### Built
+- `/staff/settings` for the manager and the owner:
+  - **Weekly opening hours** — up to three periods a day, nights past midnight, closed days.
+  - **Holidays and special hours** for a date, today or later.
+  - **Discount codes** — percentage or fixed amount, minimum order, usage limit, first and last day (as days in the shop's time zone), on / off.
+  - **Seven-day preview** computed by `branch_intervals`, the function the server itself uses to decide whether the shop is open.
+- `src/server/shopSettings.ts`: role checks, overlap detection on a seven-day circle (so Saturday night into Sunday is caught), a schedule fingerprint and a coupon `version` so a second screen cannot silently overwrite a newer save, audit entries with before / after for every change.
+- `db/migrations/0005_shop_settings.sql`: `coupons.version` and a check that a code's last day is not before its first. Additive; undo steps in the header.
+- A link from the manager screen's hours table to the editor.
+
+### Verified in this session (cloud workspace: Node 22.23, PostgreSQL 16.15, Chrome 153)
+
+| Check | Result |
+|---|---|
+| Baseline on `feat/menu-management` (`31e0b18`) with only the server part of this change | browser journey 76 / 0 |
+| `npm run check` | format, lint, typecheck pass · 84 tests pass (9 new in `tests/settings.test.ts`) · build pass |
+| `npm run e2e` on freshly reset live + sandbox databases | 93 passed, 0 failed (17 new) |
+| axe-core WCAG 2.1 A / AA on the settings screen (4 states: desktop, code form, with an exception, phone in English) | 0 violations |
+| Settings at 390 px | no sideways scrolling |
+
+Found on the way: the first full journey run failed in the *menu editor* section, not in
+the new one — the new section signed in three more times and the run hit the sign-in
+rate limit (10 per 5 minutes per address). The limit is right; the new section now
+reuses sessions that are already open.
+
+### Not verified
+- A real phone or a screen reader. In the test browser (US locale) the native time field shows "09:00 AM" and is slightly clipped at 390 px; a 24-hour locale shows "09:00".
+- The migration against a database that holds real orders.
+- Screenshots 18–21 were taken with the licensed font installed in this workspace; 16 and 17 (previous session) show the fallback.
+
+### Still open in this area
+Staff accounts and branding / identity screens; creating option groups; photo upload.
+

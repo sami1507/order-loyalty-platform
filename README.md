@@ -15,7 +15,7 @@ default, English complete.
 
 ![Cashier board](docs/screens/08-board-arrived.png)
 
-More in [`docs/screens`](docs/screens): cart, checkout, manager screen, menu editor (16, 17 — taken on the fallback font), number screen, account, developer console.
+More in [`docs/screens`](docs/screens): cart, checkout, manager screen, menu editor (16, 17 — taken on the fallback font), shop settings (18–21), number screen, account, developer console.
 
 ## What works today
 
@@ -35,6 +35,7 @@ More in [`docs/screens`](docs/screens): cart, checkout, manager screen, menu edi
 - Accept, reject with reason, move the promised time (+5 / +10 / manual with reason), hand over against the pickup code, confirm cash.
 - Manager screen: today's numbers from stored orders, pause / resume orders, force open or closed for a set time with a reason, product availability, change log.
 - Menu editor (`/staff/menu`, manager and owner): add and edit products — names and descriptions in both languages, price, category, preparation station and time, stock, per-order limit, picture, featured, which option groups apply — archive and restore them; rename and re-price options or mark them unavailable; add, rename and hide categories. Two screens editing the same item cannot overwrite each other, and every change is written to the change log with the values before and after.
+- Shop settings (`/staff/settings`, manager and owner): weekly opening hours with up to three periods a day and nights past midnight, holidays and special hours for a date, and discount codes (percentage or fixed amount, minimum order, usage limit, first and last day, on / off). A seven-day preview shows what customers will actually find, computed by the same database function that accepts or refuses orders.
 - Public number screen with order numbers only.
 
 **Rules enforced on the server**
@@ -55,7 +56,7 @@ More in [`docs/screens`](docs/screens): cart, checkout, manager screen, menu edi
 Uploading product photos (needs file storage — the editor offers the bundled
 illustrations only); creating option groups and adding or removing options inside one
 (existing options can be renamed, re-priced and switched off); re-ordering products and
-categories; editing screens for coupons, weekly hours, branding and staff; Web Push and a
+categories; editing screens for branding and staff; Web Push and a
 notification centre; a payment-gateway simulator; ratings; a printable menu QR; SMS
 delivery of the verification code. See `PLAN.md`.
 
@@ -120,7 +121,7 @@ because no SMS provider is connected.
 ## Checks
 
 ```bash
-npm run check     # format, lint, typecheck, 75 tests against TEST_DATABASE_URL, build
+npm run check     # format, lint, typecheck, 84 tests against TEST_DATABASE_URL, build
 ```
 
 Browser journey (needs both servers running on freshly reset databases):
@@ -128,7 +129,7 @@ Browser journey (needs both servers running on freshly reset databases):
 ```bash
 npm run build && npm run db:reset && npm run db:reset:sandbox
 npm run start &  npm run start:sandbox &
-npm run e2e                # 76 checks; add `-- --shots` to rewrite docs/screens
+npm run e2e                # 93 checks; add `-- --shots` to rewrite docs/screens
 ```
 
 It drives five separate browser sessions — customer on a phone, cashier, kitchen, bar,
@@ -137,8 +138,9 @@ and payment, then switches to English, signs a customer in, and proves that a sa
 test order never reaches the live database. It ends in the menu editor: the manager
 renames and re-prices a product, the customer's menu shows it, an order is placed and
 accepted at the new price, a second screen's conflicting save is refused, and the order
-keeps its name and price after the product is re-priced again and archived. Sixteen
-screens are checked with axe-core (WCAG 2.1 A / AA). The same steps run in GitHub Actions.
+keeps its name and price after the product is re-priced again and archived. Before
+that, the manager creates a discount code that a customer's cart then accepts, changes
+the weekly hours, and adds and removes a holiday. Twenty screens are checked with axe-core (WCAG 2.1 A / AA). The same steps run in GitHub Actions.
 
 ## How it is put together
 
@@ -169,6 +171,7 @@ Not yet exercised on a real host — treat this as the intended procedure.
 - Serve over HTTPS (session cookies become `Secure`). The reverse proxy must not buffer `text/event-stream` responses.
 - Deploy: `npm ci && npm run build && npm run db:migrate`, then restart both services.
 - Migrations only add to the schema so far. `0004_menu_management.sql` (versions and archiving for the menu editor) carries its manual undo steps in its header; take a backup before migrating a database that holds real orders, and roll back by restoring it or by running those steps and redeploying the previous build.
+- `0005_shop_settings.sql` adds a version column and a date-order check to `coupons`; its undo steps are in its header too
 - Backup: `pg_dump --format=custom --file=olp_live_$(date +%F).dump "$DATABASE_URL"`
 - Restore into an empty database: `pg_restore --clean --if-exists --no-owner --dbname="$DATABASE_URL" olp_live_YYYY-MM-DD.dump`
 - The schema is plain PostgreSQL with row-level security, written so it can be moved to Supabase; that move has not been made.

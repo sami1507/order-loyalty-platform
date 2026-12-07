@@ -87,7 +87,7 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 | 4.1 | Menu directly or by QR | 🟡 | Direct ✅; a printable QR to the menu is not generated yet |
 | 4.2 | Cart without forced sign-up | ✅ | e2e orders as a guest |
 | 4.3 | Optional verified account (orders, loyalty) | 🟡 | Works; the code is only shown on screen in demo mode — no SMS provider |
-| 4.4 | Coupons and points in the cart | ✅ | `tests/pricing`, `tests/loyalty` |
+| 4.4 | Coupons and points in the cart | ✅ | `tests/pricing`, `tests/loyalty`; codes created in the settings screen work in the cart (`tests/settings`, e2e "the new code gives 20%…") |
 | 4.5 | Checkout shows shop, branch, address, directions, "pickup" | ✅ | e2e "checkout shows the pickup address…"; directions are links, no embedded map |
 | 4.6 | Minimum contact data; location optional | ✅ | Name + phone only; location is never requested |
 | 4.7 | Number, pickup code + QR, summary and secret tracking link after the server confirms | ✅ | e2e "order saved…"; `tests/orders` (only a digest of the secret is stored) |
@@ -99,13 +99,13 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 ### 5 · Opening hours
 | # | Requirement | Status | Evidence / note |
 |---|---|---|---|
-| 5.1 | Weekly schedule, exceptions / holidays | ✅ | `tests/hours` (editing screen pending) |
+| 5.1 | Weekly schedule, exceptions / holidays | ✅ | `tests/hours`; edited at `/staff/settings` (`tests/settings`, e2e "Shop settings") |
 | 5.2 | "Open now / closed now" with next change | ✅ | `tests/hours`, e2e |
 | 5.3 | Server time + time zone, past midnight, daylight saving | ✅ | `tests/hours` |
 | 5.4 | Open vs orders paused | ✅ | `tests/hours`, `tests/api` |
 | 5.5 | Re-check on the server when submitting | ✅ | `tests/orders` "checks opening hours on the server clock" |
 | 5.6 | Manager override with end time and reason, logged | ✅ | `tests/api` "lets a manager pause orders and force the shop closed" |
-| 5.7 | Breaks inside a day | 🟡 | The schema allows several intervals per day; not tested |
+| 5.7 | Breaks inside a day | ✅ | Up to three periods a day; `tests/settings` "…including a break in the middle of the day", overlaps refused |
 
 ### 6 · Preparation time
 | # | Requirement | Status | Evidence / note |
@@ -123,7 +123,7 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 | 7.2 | Accept / reject with reason | ✅ | e2e |
 | 7.3 | Status columns, search, station filter, late warning, full screen | 🟡 | Built; sorting options not built; full screen not tested |
 | 7.4 | Separate permissions: owner, manager, cashier, prep | ✅ | `tests/orders` "separates what each role may do" |
-| 7.5 | Manage menu, images, prices, extras, coupons, hours, identity, staff | 🟡 | Menu editor ✅: products, prices, categories, option prices and availability, archive / restore, with role checks, edit conflicts and audit (`tests/menu-admin`, 18 tests; e2e "Menu editor"). Pictures: bundled illustrations only — upload needs file storage. Not built: new option groups, coupons, weekly hours, identity, staff |
+| 7.5 | Manage menu, images, prices, extras, coupons, hours, identity, staff | 🟡 | Menu editor ✅: products, prices, categories, option prices and availability, archive / restore, with role checks, edit conflicts and audit (`tests/menu-admin`, 18 tests; e2e "Menu editor"). Pictures: bundled illustrations only — upload needs file storage. Settings screen ✅: discount codes, weekly hours, dated exceptions, with the same role checks, conflict handling and audit (`tests/settings`, 9 tests; e2e "Shop settings"). Not built: new option groups, identity / branding, staff |
 | 7.6 | Manager dashboard with real numbers | ✅ | e2e "the dashboard counts come from stored orders" |
 | 7.7 | Browser-printable receipt | 🟡 | Built; print output not verified |
 | 7.8 | Public number screen without personal data | ✅ | `tests/orders`, e2e |

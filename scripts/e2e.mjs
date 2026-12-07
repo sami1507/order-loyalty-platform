@@ -407,6 +407,172 @@ try {
   await axe(managerPage, 'manager screen');
   await shot(managerPage, '11-manage');
 
+  // ---------------------------------------------------------- shop settings ---
+  step('Shop settings: the manager edits a discount code, the weekly hours and a holiday');
+  {
+    await managerPage.goto(`${LIVE}/staff/settings`);
+    await managerPage.locator('.set-day').first().waitFor();
+    await axe(managerPage, 'shop settings');
+    await shot(managerPage, '18-settings-hours');
+
+    // A discount code, typed in lower case on purpose.
+    await managerPage.getByRole('button', { name: 'كود جديد' }).click();
+    const form = managerPage.locator('dialog[open]');
+    await form.getByLabel('الكود').fill('e2e20');
+    await form.getByLabel('النسبة (%)').fill('20');
+    await axe(managerPage, 'discount code form');
+    await shot(managerPage, '19-settings-coupon-form');
+    await form.getByRole('button', { name: 'احفظ الكود' }).click();
+    const row = managerPage.locator('[data-coupon="E2E20"]');
+    await row.waitFor();
+    check(
+      'a new discount code is stored in capitals and listed as working',
+      (await row.innerText()).includes('يعمل الآن'),
+    );
+
+    // A shopper who has never seen the settings screen gets the discount from the server.
+    const shopper = client(LIVE);
+    const item = (await shopper('/api/menu')).body.products.find(
+      (p) => p.isAvailable && p.groupIds.length === 0,
+    );
+    const cart = { lines: [{ productId: item.id, qty: 5, optionIds: [] }], couponCode: 'e2e20' };
+    const withCode = (await shopper('/api/quote', cart)).body.quote;
+    check(
+      'the new code gives 20% in a customer cart',
+      withCode.couponCode === 'E2E20' &&
+        withCode.couponDiscountMinor === Math.floor(withCode.subtotalMinor * 0.2) &&
+        withCode.issues.length === 0,
+      JSON.stringify({
+        code: withCode.couponCode,
+        off: withCode.couponDiscountMinor,
+        issues: withCode.issues,
+      }),
+    );
+
+    // Switch it off again from the same screen.
+    await row.getByRole('button', { name: 'تعديل E2E20' }).click();
+    await managerPage.locator('dialog[open]').getByRole('switch').uncheck();
+    await managerPage.locator('dialog[open]').getByRole('button', { name: 'احفظ الكود' }).click();
+    await managerPage.locator('[data-coupon="E2E20"].off').waitFor();
+    const refused = (await shopper('/api/quote', cart)).body.quote;
+    check(
+      'a code that was switched off is refused in the cart',
+      refused.issues.some((i) => i.code === 'coupon_invalid') && refused.couponDiscountMinor === 0,
+    );
+
+    // Weekly hours: change a day three days from now, so the run itself is not affected.
+    // API calls made with a page's own session, so the run does not sign in again and again
+    // (sign-in is rate-limited per address, as it should be).
+    const sessionOf = (page) => async (path, body) => {
+      const res =
+        body === undefined
+          ? await page.request.get(LIVE + path)
+          : await page.request.post(LIVE + path, { data: body, headers: { 'x-olp-client': 'web' } });
+      return { status: res.status(), body: await res.json() };
+    };
+    const boss = sessionOf(managerPage);
+    const loaded = (await boss('/api/staff/settings')).body;
+    const target = loaded.preview[3];
+    const dayRow = managerPage.locator(`.set-day[data-day="${target.weekday}"]`);
+    await dayRow.locator('input[type="time"]').first().fill('10:15');
+    await seen(managerPage, 'تغييرات غير محفوظة');
+    await managerPage.getByRole('button', { name: 'احفظ ساعات العمل' }).click();
+    await managerPage.locator(`.set-prev[data-date="${target.date}"]`, { hasText: '10:15' }).waitFor();
+    check('saved opening hours show up in the seven-day preview', true);
+    const stored = (await boss('/api/staff/settings')).body;
+    check(
+      'the server stored the new opening time',
+      stored.week.days[target.weekday][0].opens === '10:15' &&
+        stored.week.signature !== loaded.week.signature,
+    );
+    const late = await boss('/api/staff/settings', {
+      action: 'hours.save',
+      signature: loaded.week.signature,
+      days: loaded.week.days,
+    });
+    check(
+      'a second screen with the old week cannot overwrite the new one',
+      late.status === 409 && late.body.error.code === 'stale_settings',
+    );
+
+    // Two periods that overlap are explained, not saved.
+    await dayRow.getByRole('button', { name: /أضف فترة/ }).click();
+    await dayRow.locator('input[type="time"]').nth(2).fill('12:00');
+    await dayRow.locator('input[type="time"]').nth(3).fill('15:00');
+    await managerPage.getByRole('button', { name: 'احفظ ساعات العمل' }).click();
+    await seen(managerPage, 'فترتان متداخلتان');
+    check(
+      'overlapping periods are refused with the day named',
+      (await boss('/api/staff/settings')).body.week.signature === stored.week.signature,
+    );
+    await managerPage.getByRole('button', { name: 'تراجع' }).click();
+
+    // A holiday four days from now.
+    const holiday = loaded.preview[4].date;
+    await managerPage.getByLabel('التاريخ').fill(holiday);
+    await managerPage.getByLabel(/ملاحظة/).fill('عطلة');
+    await managerPage.getByRole('button', { name: 'أضف الاستثناء' }).click();
+    await managerPage.locator(`[data-exception="${holiday}"]`).waitFor();
+    const cell = managerPage.locator(`.set-prev[data-date="${holiday}"]`);
+    await cell.locator('.tag.bad').waitFor();
+    check(
+      'a holiday shows as closed, marked as an exception, in the preview',
+      (await cell.innerText()).includes('استثناء') && (await cell.innerText()).includes('مغلق'),
+    );
+    await managerPage.locator('#set-exceptions').scrollIntoViewIfNeeded();
+    await axe(managerPage, 'shop settings with an exception');
+    await shot(managerPage, '20-settings-exceptions-coupons');
+    await managerPage.getByRole('button', { name: `احذف استثناء ${holiday}` }).click();
+    await managerPage.locator(`[data-exception="${holiday}"]`).waitFor({ state: 'detached' });
+    check(
+      'removing the holiday restores the weekly hours for that date',
+      (await boss('/api/staff/settings')).body.preview[4].intervals.length > 0,
+    );
+
+    const log = (await boss('/api/staff/manage')).body.log.map((l) => l.action);
+    check(
+      'every settings change is in the change log',
+      ['coupon.create', 'coupon.update', 'hours.weekly', 'hours.exception', 'hours.exception_removed'].every(
+        (a) => log.includes(a),
+      ),
+      log.join(','),
+    );
+
+    const till = sessionOf(cashier);
+    check(
+      'a cashier cannot read or change the settings',
+      (await till('/api/staff/settings')).status === 403 &&
+        (await till('/api/staff/settings', { action: 'exception.delete', date: holiday })).status === 403,
+    );
+
+    // The same screen on a phone, in English.
+    const pocket = await (
+      await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+        isMobile: true,
+        hasTouch: true,
+        storageState: await managerPage.context().storageState(),
+      })
+    ).newPage();
+    await pocket.goto(`${LIVE}/staff/settings`);
+    await pocket.locator('.set-day').first().waitFor();
+    const sideways = await pocket.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    check('settings fit a phone without sideways scrolling', sideways <= 1, `overflow ${sideways}px`);
+    await pocket.getByRole('button', { name: 'English' }).click();
+    await seen(pocket, 'Weekly opening hours');
+    check(
+      'settings are complete in English, left-to-right',
+      (await pocket.getAttribute('html', 'dir')) === 'ltr' &&
+        (await pocket.getByText('Discount codes').count()) > 0,
+    );
+    await axe(pocket, 'shop settings (phone, English)');
+    await shot(pocket, '21-settings-phone-en');
+    await pocket.context().close();
+  }
+
   // -------------------------------------------------------------- language ---
   step('English, left-to-right');
   await customer.goto(LIVE);
