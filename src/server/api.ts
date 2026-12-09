@@ -27,6 +27,7 @@ import {
   resumeOrders,
   setProductAvailability,
 } from './manage';
+import { saveIdentity, SHOP_KINDS, shopIdentity } from './identity';
 import { getMenu } from './menu';
 import { digest } from './security';
 import { archiveProduct, menuAdmin, saveCategory, saveOption, saveProduct } from './menuAdmin';
@@ -350,6 +351,54 @@ const teamSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('member.reset_password'), id: z.number().int().positive() }),
 ]);
 
+// Shop identity. Shapes and ranges here; what may still change, and who may change it, in identity.ts.
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((v) => v || null);
+const identitySchema = z.object({
+  signature: z.string().min(1).max(64),
+  values: z.object({
+    nameAr: text(60),
+    nameEn: text(60),
+    taglineAr: optionalText(120),
+    taglineEn: optionalText(120),
+    kind: z.enum(SHOP_KINDS),
+    currency: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{3}$/),
+    timeZone: z.string().trim().min(3).max(64),
+    isDemo: z.boolean(),
+    branchNameAr: text(60),
+    branchNameEn: text(60),
+    addressAr: text(160),
+    addressEn: text(160),
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^(\+?[0-9 ()-]{6,24})?$/)
+      .nullish()
+      .transform((v) => v || null),
+    isDemoLocation: z.boolean(),
+    basePrepMin: z.number().int().min(1).max(120),
+    basePrepMax: z.number().int().min(1).max(180),
+    cancelPolicyAr: optionalText(300),
+    cancelPolicyEn: optionalText(300),
+    serviceFeeMinor: z.number().int().min(0).max(100_000),
+    taxRateBp: z.number().int().min(0).max(5000),
+    loyaltyEarnPerUnit: z.number().int().min(0).max(100),
+    loyaltyBlockPoints: z.number().int().min(1).max(100_000),
+    loyaltyBlockValueMinor: z.number().int().min(1).max(1_000_000),
+  }),
+});
+
 const routes: [method: 'GET' | 'POST', pattern: string, handler: Handler][] = [
   // ---- public -------------------------------------------------------------
   [
@@ -646,6 +695,19 @@ const routes: [method: 'GET' | 'POST', pattern: string, handler: Handler][] = [
         }
       }
       return { id: id ?? null, menu: await menuAdmin(staff) };
+    },
+  ],
+
+  // ---- shop identity and business rules (owner) --------------------------------
+  ['GET', '/api/staff/identity', async (ctx) => shopIdentity(await currentStaff(ctx))],
+  [
+    'POST',
+    '/api/staff/identity',
+    async (ctx) => {
+      const staff = await currentStaff(ctx);
+      const body = await ctx.body(identitySchema);
+      const { changed } = await saveIdentity(staff, body.signature, body.values);
+      return { changed, identity: await shopIdentity(staff) };
     },
   ],
 

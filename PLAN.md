@@ -52,10 +52,10 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 |---|---|---|---|
 | 1.1 | Installable PWA (manifest, icons, service worker) | 🟡 | Files present and served; install prompt not tested on a device |
 | 1.2 | Customer, staff and developer sides connected to one backend | ✅ | e2e full journey |
-| 1.3 | Business type, name, logo, colours, categories configurable | 🟡 | Stored in the database and seeded; no editing screen yet |
+| 1.3 | Business type, name, logo, colours, categories configurable | 🟡 | Type, names, tagline, address and categories are edited in the app (`/staff/identity`, `/staff/menu`). Logo and colours are not configurable yet — the logo needs file storage |
 | 1.4 | Arabic RTL default, English LTR throughout | ✅ | e2e "switching language flips direction and text" |
-| 1.5 | Currency ILS and time zone Asia/Jerusalem, both configurable | ✅ | Columns on `shops`; all formatting reads them |
-| 1.6 | No assumed tax or fees | ✅ | `tests/pricing` "applies fees and tax only when…" |
+| 1.5 | Currency ILS and time zone Asia/Jerusalem, both configurable | ✅ | Chosen by the owner at `/staff/identity` before the first order, fixed afterwards (`tests/identity` "lets currency and time zone be chosen…") |
+| 1.6 | No assumed tax or fees | ✅ | `tests/pricing` "applies fees and tax only when…"; set by the owner (`tests/identity` "fee, tax and the loyalty rule set here…") |
 | 1.7 | One branch, multi-branch foundation | ✅ | Everything keyed by branch; `tests/orders` "keeps staff inside their own branch" |
 | 1.8 | Pickup only | ✅ | No delivery fields anywhere |
 | 1.9 | Supabase (Auth, RLS, Storage, Realtime) | 🟡 | RLS yes; Supabase itself awaits the owner's go-ahead (see decisions) |
@@ -123,7 +123,7 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 | 7.2 | Accept / reject with reason | ✅ | e2e |
 | 7.3 | Status columns, search, station filter, late warning, full screen | 🟡 | Built; sorting options not built; full screen not tested |
 | 7.4 | Separate permissions: owner, manager, cashier, prep | ✅ | `tests/orders` "separates what each role may do"; who may manage whose account: `tests/team` |
-| 7.5 | Manage menu, images, prices, extras, coupons, hours, identity, staff | 🟡 | Menu editor ✅: products, prices, categories, option prices and availability, archive / restore, with role checks, edit conflicts and audit (`tests/menu-admin`, 18 tests; e2e "Menu editor"). Pictures: bundled illustrations only — upload needs file storage. Settings screen ✅: discount codes, weekly hours, dated exceptions, with the same role checks, conflict handling and audit (`tests/settings`, 9 tests; e2e "Shop settings"). Staff accounts ✅ at `/staff/team`: create, edit, switch off, reset — temporary passwords shown once and replaced at first sign-in, no self-promotion or self-lock-out, sign-out on switch-off (`tests/team`, 11 tests; e2e "Staff accounts"). Not built: new option groups, identity / branding |
+| 7.5 | Manage menu, images, prices, extras, coupons, hours, identity, staff | 🟡 | Menu editor ✅: products, prices, categories, option prices and availability, archive / restore, with role checks, edit conflicts and audit (`tests/menu-admin`, 18 tests; e2e "Menu editor"). Pictures: bundled illustrations only — upload needs file storage. Settings screen ✅: discount codes, weekly hours, dated exceptions, with the same role checks, conflict handling and audit (`tests/settings`, 9 tests; e2e "Shop settings"). Staff accounts ✅ at `/staff/team`: create, edit, switch off, reset — temporary passwords shown once and replaced at first sign-in, no self-promotion or self-lock-out, sign-out on switch-off (`tests/team`, 11 tests; e2e "Staff accounts"). Shop identity ✅ at `/staff/identity` (owner only): names, type, address, preparation window, policy, fee, tax, loyalty rule (`tests/identity`, 7 tests; e2e "Shop identity"). Not built: new option groups, logo and colours |
 | 7.6 | Manager dashboard with real numbers | ✅ | e2e "the dashboard counts come from stored orders" |
 | 7.7 | Browser-printable receipt | 🟡 | Built; print output not verified |
 | 7.8 | Public number screen without personal data | ✅ | `tests/orders`, e2e |
