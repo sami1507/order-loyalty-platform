@@ -236,6 +236,8 @@ export interface StaffUser {
   branchId: number | null;
   role: StaffRole | null;
   stationCode: string | null;
+  /** Signed in with a temporary password: nothing else works until they choose their own. */
+  mustChangePassword: boolean;
 }
 export interface CustomerAccount {
   id: number;
