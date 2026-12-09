@@ -122,7 +122,7 @@ export function StaffShell({
   children,
   tools,
 }: {
-  active: 'board' | 'manage' | 'menu' | 'settings' | 'team' | 'dev';
+  active: 'board' | 'manage' | 'menu' | 'settings' | 'team' | 'identity' | 'dev';
   children: ReactNode;
   tools?: ReactNode;
 }) {
@@ -189,6 +189,7 @@ export function StaffShell({
             tab('settings', '/staff/settings', t('staff.settings'))}
           {(staff.role === 'owner' || staff.role === 'manager') &&
             tab('team', '/staff/team', t('staff.team'))}
+          {staff.role === 'owner' && tab('identity', '/staff/identity', t('staff.identity'))}
           {staff.role && (
             <Link href="/display" className="chip" target="_blank">
               {t('staff.display')}

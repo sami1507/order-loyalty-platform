@@ -675,6 +675,110 @@ try {
     await pocket.close();
   }
 
+  // ---------------------------------------------------------- shop identity ---
+  step('Shop identity: the owner renames the shop and changes its rules → customers meet them');
+  {
+    const office = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const boss = await office.newPage();
+    await boss.goto(`${LIVE}/staff/identity`);
+    await boss.locator('[data-demo="owner@mawqid.demo"]').click();
+    await boss.locator('#idn-names').waitFor();
+    await axe(boss, 'shop identity');
+    await shot(boss, '24-shop-identity');
+    const call = async (path, body) => {
+      const res =
+        body === undefined
+          ? await boss.request.get(LIVE + path)
+          : await boss.request.post(LIVE + path, { data: body, headers: { 'x-olp-client': 'web' } });
+      return { status: res.status(), body: await res.json() };
+    };
+    const original = (await call('/api/staff/identity')).body;
+    check(
+      'currency and time zone are fixed once the shop has orders',
+      original.locked === true &&
+        (await boss.getByLabel('رمز العملة (ISO)').isDisabled()) &&
+        (await boss.getByLabel('المنطقة الزمنية (IANA)').isDisabled()) &&
+        (
+          await call('/api/staff/identity', {
+            signature: original.signature,
+            values: { ...original.values, currency: 'USD' },
+          })
+        ).body.error?.code === 'locked_after_orders',
+    );
+
+    await boss.getByLabel('اسم المحل بالعربية').fill('مَوقِد الجبل');
+    await boss.getByLabel('أقل مدة (دقائق)').fill('12');
+    await boss.getByLabel('أقصى مدة (دقائق)').fill('18');
+    await boss.getByLabel('نسبة الضريبة (%)').fill('17');
+    await boss.getByRole('button', { name: 'احفظ التغييرات' }).click();
+    await seen(boss, 'حُفظت هوية المحل');
+
+    const visitor = await (
+      await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+    ).newPage();
+    await visitor.goto(LIVE);
+    await visitor.locator('article.product').first().waitFor();
+    check(
+      'a new visitor sees the new shop name and the new preparation window',
+      (await visitor.locator('.topbar .brand').innerText()).includes('مَوقِد الجبل') &&
+        (await visitor.locator('.hero').innerText()).includes('12–18'),
+    );
+    const item = (await call('/api/menu')).body.products.find(
+      (p) => p.isAvailable && p.groupIds.length === 0,
+    );
+    const taxed = (await call('/api/quote', { lines: [{ productId: item.id, qty: 2, optionIds: [] }] })).body
+      .quote;
+    check(
+      'the tax rate the owner set is what the server charges',
+      taxed.taxMinor > 0 && Math.abs(taxed.taxMinor - (taxed.subtotalMinor + taxed.feeMinor) * 0.17) < 1,
+      JSON.stringify({ subtotal: taxed.subtotalMinor, tax: taxed.taxMinor }),
+    );
+    await visitor.context().close();
+
+    const refused = await managerPage.request.get(`${LIVE}/api/staff/identity`);
+    check(
+      'a manager has neither the screen nor the data',
+      refused.status() === 403 && (await managerPage.getByRole('link', { name: 'هوية المحل' }).count()) === 0,
+    );
+
+    const pocket = await (
+      await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+        isMobile: true,
+        hasTouch: true,
+        storageState: await office.storageState(),
+      })
+    ).newPage();
+    await pocket.goto(`${LIVE}/staff/identity`);
+    await pocket.locator('#idn-names').waitFor();
+    const sideways = await pocket.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    check(
+      'the identity screen fits a phone without sideways scrolling',
+      sideways <= 1,
+      `overflow ${sideways}px`,
+    );
+    await axe(pocket, 'shop identity (phone)');
+    await pocket.context().close();
+
+    // Put the demo shop back as it was, so the rest of the run meets the seeded shop.
+    const current = (await call('/api/staff/identity')).body;
+    const restored = await call('/api/staff/identity', {
+      signature: current.signature,
+      values: original.values,
+    });
+    const meta = (await call('/api/meta')).body;
+    check(
+      'restoring the original values works and is logged like any other change',
+      restored.body.changed.length === 4 &&
+        meta.shop.nameAr === original.values.nameAr &&
+        (await call('/api/staff/manage')).body.log.filter((l) => l.action === 'identity.update').length === 2,
+    );
+    await office.close();
+  }
+
   // -------------------------------------------------------------- language ---
   step('English, left-to-right');
   await customer.goto(LIVE);

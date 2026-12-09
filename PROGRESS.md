@@ -237,3 +237,34 @@ session started. Nothing was pushed to `main`; nothing was merged.
 ### Still open in this area
 Branding / identity screen; creating option groups; photo upload.
 
+## Session 5 — Wednesday 9 December 2026, evening — shop identity
+
+Branch `feat/shop-identity`, stacked on `feat/staff-accounts` (pull request #3). The
+owner was told that three stacked, unreviewed pull requests were enough and asked to
+continue anyway; this is the fourth. Nothing was pushed to `main`; nothing was merged.
+
+### Built
+- `/staff/identity`, **owner only**: shop names and tagline in both languages, type of business, the "demo shop" flag; branch names, address, map point (with a link to check it), phone, the "demo address" flag; the usual preparation window and the cancellation policy; service fee and tax rate; the loyalty rule with a worked example.
+- Currency and time zone: editable while the shop has no orders, refused afterwards (`409 locked_after_orders`) — every stored price and opening hour would otherwise change meaning. The time zone must be one PostgreSQL knows; the currency one the runtime knows.
+- A save quotes the fingerprint of what the form showed (`409 stale_identity` otherwise). Only the fields that really changed are written to the change log, with before and after; saving unchanged values logs nothing.
+- No migration: every column already existed.
+
+### Verified in this session (cloud workspace: Node 22.23, PostgreSQL 16.15, Chrome 153)
+
+| Check | Result |
+|---|---|
+| `npm run check` | format, lint, typecheck pass · 102 tests pass (7 new in `tests/identity.test.ts`) · build pass |
+| `npm run e2e` on freshly reset live + sandbox databases | 115 passed, 0 failed (8 new) |
+| axe-core WCAG 2.1 A / AA on the identity screen, desktop and phone | 0 violations |
+| Identity screen at 390 px | no sideways scrolling |
+
+One test of mine was wrong, not the code: it assumed the seeded branch had no phone number.
+
+### Not verified
+- A real phone or a screen reader.
+- Changing currency or time zone on a real installation (only on a freshly seeded database, before any order).
+- With seven tabs the staff header wraps onto a second line below about 1200 px; it works but has not been tested with users.
+
+### Not built in this area
+A configurable logo and brand colours (the logo needs file storage, like product photos).
+

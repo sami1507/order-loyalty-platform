@@ -37,6 +37,7 @@ More in [`docs/screens`](docs/screens): cart, checkout, manager screen, menu edi
 - Menu editor (`/staff/menu`, manager and owner): add and edit products — names and descriptions in both languages, price, category, preparation station and time, stock, per-order limit, picture, featured, which option groups apply — archive and restore them; rename and re-price options or mark them unavailable; add, rename and hide categories. Two screens editing the same item cannot overwrite each other, and every change is written to the change log with the values before and after.
 - Shop settings (`/staff/settings`, manager and owner): weekly opening hours with up to three periods a day and nights past midnight, holidays and special hours for a date, and discount codes (percentage or fixed amount, minimum order, usage limit, first and last day, on / off). A seven-day preview shows what customers will actually find, computed by the same database function that accepts or refuses orders.
 - Staff accounts (`/staff/team`): the owner manages every account, a manager manages cashiers and prep staff only. A new account or a reset produces a temporary password that is shown once; the person must replace it at first sign-in, and until then the server refuses everything else. Nobody can change their own role or switch themselves off, the shop always keeps one active owner, and switching an account off signs it out everywhere at once. Every staff member can change their own password (key button).
+- Shop identity and rules (`/staff/identity`, owner only): shop and branch names, type of business, address and map point, the usual preparation window, cancellation policy, service fee, tax rate and the loyalty rule, with a worked example of the rule in the owner's own numbers. Currency and time zone can be chosen before the first order and are fixed afterwards. Only the fields that changed are logged, with before and after.
 - Public number screen with order numbers only.
 
 **Rules enforced on the server**
@@ -57,7 +58,7 @@ More in [`docs/screens`](docs/screens): cart, checkout, manager screen, menu edi
 Uploading product photos (needs file storage — the editor offers the bundled
 illustrations only); creating option groups and adding or removing options inside one
 (existing options can be renamed, re-priced and switched off); re-ordering products and
-categories; an editing screen for branding / identity; e-mail delivery of temporary staff passwords; Web Push and a
+categories; a configurable logo and colours; e-mail delivery of temporary staff passwords; Web Push and a
 notification centre; a payment-gateway simulator; ratings; a printable menu QR; SMS
 delivery of the verification code. See `PLAN.md`.
 
@@ -123,7 +124,7 @@ because no SMS provider is connected.
 ## Checks
 
 ```bash
-npm run check     # format, lint, typecheck, 95 tests against TEST_DATABASE_URL, build
+npm run check     # format, lint, typecheck, 102 tests against TEST_DATABASE_URL, build
 ```
 
 Browser journey (needs both servers running on freshly reset databases):
@@ -131,7 +132,7 @@ Browser journey (needs both servers running on freshly reset databases):
 ```bash
 npm run build && npm run db:reset && npm run db:reset:sandbox
 npm run start &  npm run start:sandbox &
-npm run e2e                # 107 checks; add `-- --shots` to rewrite docs/screens
+npm run e2e                # 115 checks; add `-- --shots` to rewrite docs/screens
 ```
 
 It drives five separate browser sessions — customer on a phone, cashier, kitchen, bar,
@@ -144,7 +145,8 @@ keeps its name and price after the product is re-priced again and archived. Befo
 that, the manager creates a discount code that a customer's cart then accepts, changes
 the weekly hours, and adds and removes a holiday; then creates a cashier account, who
 signs in on a phone with the temporary password, must choose her own, reaches the board,
-and is signed out the moment the manager switches the account off. Twenty-four screens are checked with axe-core (WCAG 2.1 A / AA). The same steps run in GitHub Actions.
+and is signed out the moment the manager switches the account off; and the owner renames
+the shop and sets a tax rate, which a new visitor and a server quote then show. Twenty-six screens are checked with axe-core (WCAG 2.1 A / AA). The same steps run in GitHub Actions.
 
 ## How it is put together
 
