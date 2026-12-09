@@ -1,13 +1,14 @@
 'use client';
 
-import { LogOut } from 'lucide-react';
+import { KeyRound, LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { api, ApiError } from '../api';
-import { BrandMark, EnvStrips, LangToggle, OpenBadge } from '../components';
+import { BrandMark, EnvStrips, LangToggle, OpenBadge, Sheet } from '../components';
 import type { Key } from '../dictionary';
 import { useI18n } from '../i18n';
 import { useApp } from '../store';
+import { PasswordForm } from './PasswordForm';
 
 const DEMO = [
   ['owner@mawqid.demo', 'role.owner', ''],
@@ -121,12 +122,13 @@ export function StaffShell({
   children,
   tools,
 }: {
-  active: 'board' | 'manage' | 'menu' | 'settings' | 'dev';
+  active: 'board' | 'manage' | 'menu' | 'settings' | 'team' | 'dev';
   children: ReactNode;
   tools?: ReactNode;
 }) {
   const { t, pick } = useI18n();
-  const { meta, refreshMeta } = useApp();
+  const { meta, refreshMeta, toast } = useApp();
+  const [changingPassword, setChangingPassword] = useState(false);
 
   if (!meta) return <div className="ops" data-theme="ops" aria-busy="true" />;
   if (!meta.staff) {
@@ -138,6 +140,30 @@ export function StaffShell({
     );
   }
   const { staff } = meta;
+  const signOut = () => void api('/api/staff/logout', { method: 'POST' }).then(refreshMeta);
+  // Signed in with a temporary password: the server refuses everything else until it is replaced.
+  if (staff.mustChangePassword) {
+    return (
+      <div className="ops" data-theme="ops">
+        <EnvStrips />
+        <main className="shell narrow stack" style={{ paddingTop: 48 }}>
+          <div className="row">
+            <BrandMark size={48} />
+            <h1 className="h1">{t('pw.forcedTitle')}</h1>
+          </div>
+          <p className="muted">{t('pw.forcedHelp', { name: staff.fullName })}</p>
+          <div className="card pad">
+            <PasswordForm temporary onDone={() => void refreshMeta()} />
+          </div>
+          <div>
+            <button type="button" className="btn quiet" onClick={signOut}>
+              <LogOut size={18} aria-hidden="true" /> {t('staff.logout')}
+            </button>
+          </div>
+        </main>
+      </div>
+    );
+  }
   const tab = (key: typeof active, href: string, label: string) => (
     <Link
       href={href}
@@ -161,6 +187,8 @@ export function StaffShell({
             tab('menu', '/staff/menu', t('staff.menu'))}
           {(staff.role === 'owner' || staff.role === 'manager') &&
             tab('settings', '/staff/settings', t('staff.settings'))}
+          {(staff.role === 'owner' || staff.role === 'manager') &&
+            tab('team', '/staff/team', t('staff.team'))}
           {staff.role && (
             <Link href="/display" className="chip" target="_blank">
               {t('staff.display')}
@@ -178,14 +206,38 @@ export function StaffShell({
         <button
           type="button"
           className="icon-btn"
+          aria-label={t('pw.change')}
+          title={t('pw.change')}
+          onClick={() => setChangingPassword(true)}
+        >
+          <KeyRound size={20} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
           aria-label={t('staff.logout')}
           title={t('staff.logout')}
-          onClick={() => void api('/api/staff/logout', { method: 'POST' }).then(refreshMeta)}
+          onClick={signOut}
         >
           <LogOut size={20} aria-hidden="true" />
         </button>
       </header>
       {children}
+      <Sheet open={changingPassword} onClose={() => setChangingPassword(false)} labelledBy="pw-title" small>
+        <div className="sheet-body">
+          <h1 id="pw-title" className="h2" style={{ paddingInlineEnd: 44 }}>
+            {t('pw.change')}
+          </h1>
+          <PasswordForm
+            temporary={false}
+            onCancel={() => setChangingPassword(false)}
+            onDone={() => {
+              setChangingPassword(false);
+              toast(t('pw.saved'));
+            }}
+          />
+        </div>
+      </Sheet>
     </div>
   );
 }

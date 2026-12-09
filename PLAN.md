@@ -122,8 +122,8 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 | 7.1 | New orders without refresh, visual + sound alert | 🟡 | Live ✅ (e2e); the chime cannot be verified in a headless browser |
 | 7.2 | Accept / reject with reason | ✅ | e2e |
 | 7.3 | Status columns, search, station filter, late warning, full screen | 🟡 | Built; sorting options not built; full screen not tested |
-| 7.4 | Separate permissions: owner, manager, cashier, prep | ✅ | `tests/orders` "separates what each role may do" |
-| 7.5 | Manage menu, images, prices, extras, coupons, hours, identity, staff | 🟡 | Menu editor ✅: products, prices, categories, option prices and availability, archive / restore, with role checks, edit conflicts and audit (`tests/menu-admin`, 18 tests; e2e "Menu editor"). Pictures: bundled illustrations only — upload needs file storage. Settings screen ✅: discount codes, weekly hours, dated exceptions, with the same role checks, conflict handling and audit (`tests/settings`, 9 tests; e2e "Shop settings"). Not built: new option groups, identity / branding, staff |
+| 7.4 | Separate permissions: owner, manager, cashier, prep | ✅ | `tests/orders` "separates what each role may do"; who may manage whose account: `tests/team` |
+| 7.5 | Manage menu, images, prices, extras, coupons, hours, identity, staff | 🟡 | Menu editor ✅: products, prices, categories, option prices and availability, archive / restore, with role checks, edit conflicts and audit (`tests/menu-admin`, 18 tests; e2e "Menu editor"). Pictures: bundled illustrations only — upload needs file storage. Settings screen ✅: discount codes, weekly hours, dated exceptions, with the same role checks, conflict handling and audit (`tests/settings`, 9 tests; e2e "Shop settings"). Staff accounts ✅ at `/staff/team`: create, edit, switch off, reset — temporary passwords shown once and replaced at first sign-in, no self-promotion or self-lock-out, sign-out on switch-off (`tests/team`, 11 tests; e2e "Staff accounts"). Not built: new option groups, identity / branding |
 | 7.6 | Manager dashboard with real numbers | ✅ | e2e "the dashboard counts come from stored orders" |
 | 7.7 | Browser-printable receipt | 🟡 | Built; print output not verified |
 | 7.8 | Public number screen without personal data | ✅ | `tests/orders`, e2e |
@@ -165,7 +165,7 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 | 11.4 | Input validation, XSS, CSRF | 🟡 | zod + React escaping + header / origin check ✅; no Content-Security-Policy yet |
 | 11.5 | Idempotency and unique keys | ✅ | `tests/orders` |
 | 11.6 | Price / stock change between cart and submit is shown and re-confirmed | ✅ | `tests/orders` "refuses to save when the price… changed" |
-| 11.7 | Rate limiting | 🟡 | In-memory, per process |
+| 11.7 | Rate limiting | 🟡 | In-memory, per process. Sign-in is limited per account and address (10 / 5 min) and per address (40 / 5 min) |
 
 ### 12 · Demo data and tests
 | # | Requirement | Status | Evidence / note |

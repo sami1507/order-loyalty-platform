@@ -573,6 +573,108 @@ try {
     await pocket.context().close();
   }
 
+  // --------------------------------------------------------- staff accounts ---
+  step('Staff accounts: a manager creates a cashier → temporary password → own password → switched off');
+  {
+    await managerPage.goto(`${LIVE}/staff/team`);
+    await managerPage.locator('[data-member]').first().waitFor();
+    await axe(managerPage, 'staff accounts');
+    check(
+      'a manager can manage the cashier but gets no controls for the owner',
+      (await managerPage.locator('[data-member="owner@mawqid.demo"] button').count()) === 0 &&
+        (await managerPage.locator('[data-member="cashier@mawqid.demo"] button').count()) === 2,
+    );
+
+    await managerPage.getByRole('button', { name: 'موظف جديد' }).click();
+    const form = managerPage.locator('dialog[open]');
+    await form.getByLabel('الاسم الكامل').fill('دانا سعيد');
+    await form.getByLabel('البريد الإلكتروني').fill('Dana@Shop.Example');
+    check(
+      'a manager is offered the cashier and prep roles only',
+      (await form.getByLabel('الدور').locator('option').allInnerTexts()).join() === 'كاشير,تحضير',
+    );
+    await form.getByLabel('الدور').selectOption('cashier');
+    await axe(managerPage, 'new staff form');
+    await form.getByRole('button', { name: 'أنشئ الحساب' }).click();
+    const secret = managerPage.locator('[data-testid="temporary-password"]');
+    await secret.waitFor();
+    const temporary = (await secret.innerText()).trim();
+    check(
+      'a temporary password is shown after creating the account',
+      /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(temporary),
+    );
+    await axe(managerPage, 'temporary password dialog');
+    await managerPage.getByRole('button', { name: 'سلّمتُها' }).click();
+    const row = managerPage.locator('[data-member="dana@shop.example"]');
+    await row.waitFor();
+    const listed = await managerPage.request.get(`${LIVE}/api/staff/team`);
+    check(
+      'the account is listed as waiting for its own password, and the temporary one cannot be read again',
+      (await row.innerText()).includes('لم يختر كلمة مروره بعد') &&
+        !(await listed.text()).includes(temporary) &&
+        !(await managerPage.content()).includes(temporary),
+    );
+    await shot(managerPage, '22-staff-accounts');
+
+    // The new cashier signs in on her own phone.
+    const pocket = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 2,
+      isMobile: true,
+      hasTouch: true,
+    });
+    const dana = await pocket.newPage();
+    await dana.goto(`${LIVE}/staff`);
+    await dana.getByLabel('البريد الإلكتروني').fill('dana@shop.example');
+    await dana.getByLabel('كلمة المرور', { exact: true }).fill(temporary);
+    await dana.getByRole('button', { name: 'دخول', exact: true }).click();
+    await seen(dana, 'اختر كلمة مرورك');
+    const blocked = await dana.request.get(`${LIVE}/api/staff/orders`);
+    check(
+      'with a temporary password the server refuses everything but the password change',
+      blocked.status() === 403 && (await blocked.json()).error.code === 'password_change_required',
+    );
+    await axe(dana, 'choose your password');
+    await shot(dana, '23-choose-password');
+    const own = 'قهوة الصباح تبدأ في 9';
+    await dana.getByLabel('كلمة المرور المؤقتة').fill(temporary);
+    await dana.getByLabel('كلمة المرور الجديدة').fill(own);
+    await dana.getByLabel('أعد كتابة الجديدة').fill(own);
+    await dana.getByRole('button', { name: 'احفظ كلمة المرور' }).click();
+    await dana.locator('main.board').waitFor();
+    check(
+      'after choosing her own password the cashier reaches the order board',
+      (await dana.request.get(`${LIVE}/api/staff/orders`)).status() === 200,
+    );
+    check(
+      'a cashier is not offered the staff, menu or settings screens',
+      (await dana.getByRole('link', { name: /الموظفون|المنيو|الإعدادات/ }).count()) === 0 &&
+        (await dana.request.get(`${LIVE}/api/staff/team`)).status() === 403,
+    );
+
+    // The manager switches the account off; the phone is out on its next request.
+    await row.getByRole('button', { name: /^تعديل/ }).click();
+    await managerPage.locator('dialog[open]').getByRole('switch').uncheck();
+    await managerPage.locator('dialog[open]').getByRole('button', { name: 'حفظ', exact: true }).click();
+    await managerPage.locator('[data-member="dana@shop.example"].off').waitFor();
+    check(
+      'switching an account off ends its open session at once',
+      (await dana.request.get(`${LIVE}/api/staff/orders`)).status() === 401,
+    );
+    const retry = await dana.request.post(`${LIVE}/api/staff/login`, {
+      data: { email: 'dana@shop.example', password: own },
+      headers: { 'x-olp-client': 'web' },
+    });
+    check('a switched-off account cannot sign in again', retry.status() === 401);
+    const log = (await (await managerPage.request.get(`${LIVE}/api/staff/manage`)).json()).log;
+    check(
+      'creating and switching off are in the change log, without any password',
+      ['staff.create', 'staff.update'].every((a) => log.some((l) => l.action === a)) &&
+        !JSON.stringify(log).includes(temporary),
+    );
+    await pocket.close();
+  }
+
   // -------------------------------------------------------------- language ---
   step('English, left-to-right');
   await customer.goto(LIVE);

@@ -1527,6 +1527,19 @@ table.plain td {
   letter-spacing: 0.04em;
 }
 
+/* A temporary password, shown once: large, spaced, selectable in one tap. */
+.team-secret {
+  padding: 16px;
+  border: 2px dashed var(--saffron);
+  border-radius: var(--r-m);
+  background: var(--paper-2);
+  font-size: clamp(1.3rem, 6vw, 1.8rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+  user-select: all;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -3,12 +3,13 @@ import { config } from './config';
 import { one, query, readAs, tx } from './db';
 import { AppError, badRequest, forbidden, notFound } from './errors';
 import type { StaffCtx } from './orders';
+import { DEMO_STAFF } from './seed';
 import { digest, newToken, numericCode, verifyPassword } from './security';
 
 // ------------------------------------------------------------------ staff ---
 
 const STAFF_SQL = `
-  select u.id, u.email, u.full_name, u.is_developer, u.password_hash,
+  select u.id, u.email, u.full_name, u.is_developer, u.password_hash, u.must_change_password,
          m.branch_id, m.role, m.station_code
     from users u
     left join staff_memberships m on m.user_id = u.id`;
@@ -19,6 +20,7 @@ interface StaffRow {
   full_name: string;
   is_developer: boolean;
   password_hash: string;
+  must_change_password: boolean;
   branch_id: number | null;
   role: StaffRole | null;
   station_code: string | null;
@@ -31,6 +33,7 @@ const toStaffUser = (r: StaffRow): StaffUser => ({
   branchId: r.branch_id,
   role: r.role,
   stationCode: r.station_code,
+  mustChangePassword: r.must_change_password,
 });
 
 async function startStaffSession(userId: number): Promise<string> {
@@ -58,10 +61,10 @@ export async function staffLogin(email: string, password: string) {
 /** One-click sign-in for the seeded demo accounts; exists only when DEMO_MODE=true. */
 export async function staffDemoLogin(email: string) {
   if (!config.demoMode) throw notFound('Route');
-  const row = await one<StaffRow>(
-    `${STAFF_SQL} where u.email = $1 and u.is_active and u.email like '%.demo'`,
-    [email],
-  );
+  // Only the seeded demo accounts — never an account somebody created in the app,
+  // whatever its address looks like.
+  if (!DEMO_STAFF.some((demo) => demo.email === email)) throw notFound('Demo account');
+  const row = await one<StaffRow>(`${STAFF_SQL} where u.email = $1 and u.is_active`, [email]);
   if (!row) throw notFound('Demo account');
   return { token: await startStaffSession(row.id), user: toStaffUser(row) };
 }
@@ -82,8 +85,16 @@ export async function staffLogout(token: string | undefined) {
 }
 
 /** Staff actions need a branch membership; a developer account without one cannot operate a shop. */
+/** A temporary password opens exactly one door: the one where it is replaced. */
+export function requireOwnPassword(user: StaffUser) {
+  if (user.mustChangePassword) {
+    throw forbidden('password_change_required', 'Choose your own password before continuing.');
+  }
+}
+
 export function staffCtx(user: StaffUser | null): StaffCtx {
   if (!user) throw new AppError(401, 'unauthorized', 'Sign in to continue.');
+  requireOwnPassword(user);
   if (!user.branchId || !user.role)
     throw forbidden('no_membership', 'This account is not a member of any branch.');
   return { userId: user.id, branchId: user.branchId, role: user.role, stationCode: user.stationCode };

@@ -7,6 +7,7 @@ import {
   customerLogout,
   normalizePhone,
   requestOtp,
+  requireOwnPassword,
   staffCtx,
   staffDemoLogin,
   staffFromToken,
@@ -27,6 +28,7 @@ import {
   setProductAvailability,
 } from './manage';
 import { getMenu } from './menu';
+import { digest } from './security';
 import { archiveProduct, menuAdmin, saveCategory, saveOption, saveProduct } from './menuAdmin';
 import {
   asSettingsError,
@@ -36,6 +38,14 @@ import {
   saveWeek,
   shopSettings,
 } from './shopSettings';
+import {
+  changeOwnPassword,
+  createMember,
+  MIN_PASSWORD,
+  resetMemberPassword,
+  teamOverview,
+  updateMember,
+} from './team';
 import {
   acceptOrder,
   adjustEta,
@@ -316,6 +326,30 @@ const settingsSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('exception.delete'), date: isoDate }),
 ]);
 
+// Staff accounts. Who may manage whom is decided in team.ts, from the database, not from this shape.
+const roleSchema = z.enum(['owner', 'manager', 'cashier', 'prep']);
+const personName = z.string().trim().min(2).max(80);
+const stationSchema = z.string().trim().max(16).nullable();
+const teamSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('member.create'),
+    email: z.email().max(120),
+    fullName: personName,
+    role: roleSchema,
+    stationCode: stationSchema,
+  }),
+  z.object({
+    action: z.literal('member.update'),
+    id: z.number().int().positive(),
+    version: z.number().int().positive(),
+    fullName: personName,
+    role: roleSchema,
+    stationCode: stationSchema,
+    isActive: z.boolean(),
+  }),
+  z.object({ action: z.literal('member.reset_password'), id: z.number().int().positive() }),
+]);
+
 const routes: [method: 'GET' | 'POST', pattern: string, handler: Handler][] = [
   // ---- public -------------------------------------------------------------
   [
@@ -471,13 +505,17 @@ const routes: [method: 'GET' | 'POST', pattern: string, handler: Handler][] = [
     'POST',
     '/api/staff/login',
     async (ctx) => {
-      rateLimit(`login:${ctx.ip}`, 10, 5 * 60_000);
       const body = await ctx.body(
         z.union([
           z.object({ email: z.email().max(120), password: z.string().min(1).max(200) }),
           z.object({ demo: z.email().max(120) }),
         ]),
       );
+      // Guessing one account's password is slowed down per account; a whole shop
+      // signing in from one address at shift change is not locked out by it.
+      const account = ('demo' in body ? body.demo : body.email).toLowerCase();
+      rateLimit(`login:${ctx.ip}`, 40, 5 * 60_000);
+      rateLimit(`login:${ctx.ip}:${account}`, 10, 5 * 60_000);
       const { token, user } =
         'demo' in body ? await staffDemoLogin(body.demo) : await staffLogin(body.email, body.password);
       ctx.setCookie(COOKIES.staff, token, config.sessionTtlHours * 3600);
@@ -611,6 +649,50 @@ const routes: [method: 'GET' | 'POST', pattern: string, handler: Handler][] = [
     },
   ],
 
+  // ---- staff accounts ---------------------------------------------------------
+  ['GET', '/api/staff/team', async (ctx) => teamOverview(await currentStaff(ctx))],
+  [
+    'POST',
+    '/api/staff/team',
+    async (ctx) => {
+      const staff = await currentStaff(ctx);
+      const body = await ctx.body(teamSchema);
+      // Returned once, to the person who has to hand it over. It cannot be read again.
+      let temporaryPassword: string | null = null;
+      switch (body.action) {
+        case 'member.create': {
+          const { action: _action, ...input } = body;
+          temporaryPassword = (await createMember(staff, input)).temporaryPassword;
+          break;
+        }
+        case 'member.update': {
+          const { action: _action, ...input } = body;
+          await updateMember(staff, input);
+          break;
+        }
+        case 'member.reset_password':
+          temporaryPassword = (await resetMemberPassword(staff, body.id)).temporaryPassword;
+          break;
+      }
+      return { temporaryPassword, team: await teamOverview(staff) };
+    },
+  ],
+  [
+    'POST',
+    '/api/staff/password',
+    async (ctx) => {
+      rateLimit(`password:${ctx.ip}`, 10, 10 * 60_000);
+      const token = ctx.cookies.get(COOKIES.staff);
+      const user = await staffFromToken(token);
+      if (!user || !token) throw unauthorized();
+      const body = await ctx.body(
+        z.object({ current: z.string().min(1).max(200), next: z.string().min(MIN_PASSWORD).max(200) }),
+      );
+      await changeOwnPassword(user.id, body.current, body.next, digest(token));
+      return { ok: true };
+    },
+  ],
+
   // ---- shop settings: coupons, weekly hours, dated exceptions (manager and owner) ----
   ['GET', '/api/staff/settings', async (ctx) => shopSettings(await currentStaff(ctx))],
   [
@@ -676,6 +758,7 @@ const routes: [method: 'GET' | 'POST', pattern: string, handler: Handler][] = [
     async (ctx) => {
       const user = await staffFromToken(ctx.cookies.get(COOKIES.staff));
       if (!user) throw unauthorized();
+      requireOwnPassword(user);
       if (!user.isDeveloper) throw forbidden('developer_required', 'This area is for the developer account.');
       const db = await one<{ name: string; version: string; now: Date }>(
         `select current_database() as name, current_setting('server_version') as version, now()`,
@@ -718,6 +801,7 @@ const routes: [method: 'GET' | 'POST', pattern: string, handler: Handler][] = [
     async (ctx) => {
       const user = await staffFromToken(ctx.cookies.get(COOKIES.staff));
       if (!user) throw unauthorized();
+      requireOwnPassword(user);
       if (!user.isDeveloper) throw forbidden('developer_required', 'This area is for the developer account.');
       if (!config.isSandbox)
         throw forbidden('sandbox_only', 'Test orders can only be sent from the sandbox environment.');
