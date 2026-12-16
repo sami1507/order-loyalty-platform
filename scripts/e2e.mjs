@@ -812,7 +812,10 @@ try {
   await axe(customer, 'account');
   await shot(customer, '13-account');
   await customer.goto(`${LIVE}/orders`);
-  await seen(customer, code);
+  await customer.locator('article').getByText(code, { exact: true }).waitFor();
+  await customer.getByText('Notification centre', { exact: true }).click();
+  await customer.locator('details[open] a').filter({ hasText: code }).first().waitFor();
+  check('order events are visible in the notification centre', true);
   check('"My orders" lists the order placed from this browser', true);
 
   // --------------------------------------------------------------- sandbox ---
@@ -830,7 +833,11 @@ try {
     sandboxDb !== liveDb && sandboxDb.length > 0,
     `${sandboxDb} / ${liveDb}`,
   );
+  const testResponse = devPage.waitForResponse(
+    (res) => res.url().endsWith('/api/dev/test-order') && res.status() === 201,
+  );
   await devPage.getByRole('button', { name: 'أرسل طلب اختبار' }).click();
+  const testRef = (await (await testResponse).json()).trackingToken;
   await seen(devPage, 'TEST-1001');
   check('a test order is numbered TEST-…', true);
   await shot(devPage, '14-developer-sandbox');
@@ -856,6 +863,24 @@ try {
     'the sandbox board shows only the test order',
     testOrders.length === 1 && testOrders[0].code === 'TEST-1001',
   );
+  const payPath = '/api/track/' + testRef + '/simulate';
+  const buyer = client(SANDBOX);
+  check('live rejects simulated payments', (await client(LIVE)(payPath, { approve: true })).status === 403);
+  check(
+    'a stranger cannot simulate a payment by guessing an id',
+    (await buyer('/api/track/' + testOrders[0].id + '/simulate', { approve: true })).status === 404,
+  );
+  check(
+    'a simulated decline leaves the order unpaid',
+    (await buyer(payPath, { approve: false })).body.order?.paymentStatus === 'unpaid',
+  );
+  const payments = await Promise.all([buyer(payPath, { approve: true }), buyer(payPath, { approve: true })]);
+  check(
+    'parallel approvals return the same simulated payment',
+    payments.every(
+      (p) => p.body.order?.paymentStatus === 'paid' && p.body.order?.paymentMethod === 'simulated',
+    ),
+  );
   const liveDev = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   await liveDev.goto(`${LIVE}/dev`);
   await liveDev.locator('[data-demo="dev@mawqid.demo"]').click();
@@ -879,6 +904,24 @@ try {
     await editor.locator('.madmin-list').waitFor();
     await axe(editor, 'menu editor');
     await shot(editor, '16-menu-editor');
+    await editor.getByText('الإضافات والخيارات', { exact: true }).click();
+    await editor.getByText('مجموعة إضافات جديدة', { exact: true }).click();
+    const creation = editor.locator('details[open] form');
+    for (const [name, value] of Object.entries({
+      ar: 'نكهة خاصة',
+      en: 'Custom flavour',
+      ar0: 'فانيلا',
+      en0: 'Vanilla',
+      price0: '1.25',
+    }))
+      await creation.locator('input[name="' + name + '"]').fill(value);
+    await creation.getByRole('button', { name: 'حفظ' }).click();
+    await editor.getByRole('heading', { name: 'نكهة خاصة' }).waitFor();
+    await editor.reload();
+    await editor.getByText('الإضافات والخيارات', { exact: true }).click();
+    await editor.getByRole('heading', { name: 'نكهة خاصة' }).waitFor();
+    check('a manager-created group survives reload', true);
+    await editor.getByRole('button', { name: 'الأصناف', exact: true }).click();
 
     await editor.getByRole('searchbox').fill('Brownie');
     check('search narrows the list to one product', (await editor.locator('.madmin-row').count()) === 1);

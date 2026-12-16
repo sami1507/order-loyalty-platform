@@ -71,7 +71,7 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 ### 3 · Menu
 | # | Requirement | Status | Evidence / note |
 |---|---|---|---|
-| 3.1 | Eight categories, sortable / hideable | 🟡 | Add, rename, hide ✅ (`tests/menu-admin` "hides a category together with its products…"); re-ordering has no screen |
+| 3.1 | Eight categories, sortable / hideable | 🟡 | Add, rename, hide ✅ (`tests/menu-admin` "hides a category together with its products…"); move-up control available, pending UI regression test |
 | 3.2 | Product image, description, price, availability, prep time, station | ✅ | Seed + menu API |
 | 3.3 | Ingredients / allergens set by the shop, never invented | ✅ | Fields exist and are empty; the app says so instead of guessing |
 | 3.4 | Required / optional option groups with limits and prices | ✅ | `tests/pricing` "reports each problem on the line it belongs to" |
@@ -84,7 +84,7 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 ### 4 · Customer journey
 | # | Requirement | Status | Evidence / note |
 |---|---|---|---|
-| 4.1 | Menu directly or by QR | 🟡 | Direct ✅; a printable QR to the menu is not generated yet |
+| 4.1 | Menu directly or by QR | 🟡 | Direct ✅; download a printable menu QR from the menu editor, pending physical scan |
 | 4.2 | Cart without forced sign-up | ✅ | e2e orders as a guest |
 | 4.3 | Optional verified account (orders, loyalty) | 🟡 | Works; the code is only shown on screen in demo mode — no SMS provider |
 | 4.4 | Coupons and points in the cart | ✅ | `tests/pricing`, `tests/loyalty`; codes created in the settings screen work in the cart (`tests/settings`, e2e "the new code gives 20%…") |
@@ -123,7 +123,7 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 | 7.2 | Accept / reject with reason | ✅ | e2e |
 | 7.3 | Status columns, search, station filter, late warning, full screen | 🟡 | Built; sorting options not built; full screen not tested |
 | 7.4 | Separate permissions: owner, manager, cashier, prep | ✅ | `tests/orders` "separates what each role may do"; who may manage whose account: `tests/team` |
-| 7.5 | Manage menu, images, prices, extras, coupons, hours, identity, staff | 🟡 | Menu editor ✅: products, prices, categories, option prices and availability, archive / restore, with role checks, edit conflicts and audit (`tests/menu-admin`, 18 tests; e2e "Menu editor"). Pictures: bundled illustrations only — upload needs file storage. Settings screen ✅: discount codes, weekly hours, dated exceptions, with the same role checks, conflict handling and audit (`tests/settings`, 9 tests; e2e "Shop settings"). Staff accounts ✅ at `/staff/team`: create, edit, switch off, reset — temporary passwords shown once and replaced at first sign-in, no self-promotion or self-lock-out, sign-out on switch-off (`tests/team`, 11 tests; e2e "Staff accounts"). Shop identity ✅ at `/staff/identity` (owner only): names, type, address, preparation window, policy, fee, tax, loyalty rule (`tests/identity`, 7 tests; e2e "Shop identity"). Not built: new option groups, logo and colours |
+| 7.5 | Manage menu, images, prices, extras, coupons, hours, identity, staff | 🟡 | Menu editor ✅: products, prices, categories, option prices and availability, archive / restore, with role checks, edit conflicts and audit (`tests/menu-admin`, 18 tests; e2e "Menu editor"). Pictures: bundled illustrations only — upload needs file storage. Settings screen ✅: discount codes, weekly hours, dated exceptions, with the same role checks, conflict handling and audit (`tests/settings`, 9 tests; e2e "Shop settings"). Staff accounts ✅ at `/staff/team`: create, edit, switch off, reset — temporary passwords shown once and replaced at first sign-in, no self-promotion or self-lock-out, sign-out on switch-off (`tests/team`, 11 tests; e2e "Staff accounts"). Shop identity ✅ at `/staff/identity` (owner only): names, type, address, preparation window, policy, fee, tax, loyalty rule (`tests/identity`, 7 tests; e2e "Shop identity"). New groups with bilingual options and selection limits now supported. Uploads, logo and colours remain open |
 | 7.6 | Manager dashboard with real numbers | ✅ | e2e "the dashboard counts come from stored orders" |
 | 7.7 | Browser-printable receipt | 🟡 | Built; print output not verified |
 | 7.8 | Public number screen without personal data | ✅ | `tests/orders`, e2e |
@@ -136,13 +136,13 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 | 8.3 | Reserve / commit / release, no negative balance, no double spend | ✅ | `tests/loyalty` "cannot spend the same points twice…" |
 | 8.4 | Test orders give no real points | ✅ | They live in the sandbox database |
 | 8.5 | Cash on pickup confirmed by authorised staff | ✅ | `tests/orders`, e2e |
-| 8.6 | Payment gateway simulator | ⬜ | Not built; nothing claims online payment |
+| 8.6 | Payment gateway simulator | ✅ | Sandbox only. Approval, refusal, duplicate approval, guessed ID and live denial tested |
 
 ### 9 · Notifications
 | # | Requirement | Status | Evidence / note |
 |---|---|---|---|
 | 9.1 | Live status / time / arrival updates, reconnect, polling fallback | ✅ | e2e (live path); fallback built, not auto-tested |
-| 9.2 | In-app notification centre | ⬜ | Toasts only |
+| 9.2 | In-app notification centre | ✅ | Orders page. Last 50 customer events, filtered by RLS, refreshed every 30 s |
 | 9.3 | Web Push | ⬜ | Only notifications from the open page; described as such in the app |
 | 9.4 | Sound after interaction | 🟡 | Staff board, after turning it on |
 | 9.5 | Offline menu with staleness notice | 🟡 | Built; not auto-tested |
@@ -183,4 +183,4 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 | 13.2 | Code, schema, migrations, seed, `.env.example`, README | ✅ | |
 | 13.3 | Deploy, backup and restore instructions | 🟡 | Written; not exercised on a real host |
 | 13.4 | Demo accounts, test summary, role guides, screenshots | ✅ | README, `docs/GUIDES.md`, `docs/screens` |
-| 13.5 | Extras: pickup QR, number screen, "arrived", re-order, pause ordering | ✅ | Rating ⬜ |
+| 13.5 | Extras: pickup QR, number screen, "arrived", re-order, pause ordering | ✅ | Rating available after handover, one per order, customer UI verification pending |

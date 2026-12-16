@@ -115,14 +115,19 @@ export default function TrackPage() {
   const active = order ? ['pending', 'accepted', 'preparing', 'ready'].includes(order.status) : false;
   const connected = useLive(order && active ? `/api/track/${encodeURIComponent(ref)}/events` : null, load);
 
-  async function act(action: 'arrive' | 'cancel') {
+  async function act(
+    action: 'arrive' | 'cancel' | 'simulate' | 'rating',
+    body?: { stars: number } | { approve: boolean },
+  ) {
     setBusy(true);
     try {
       const res = await api<{ order: TrackedOrder }>(`/api/track/${encodeURIComponent(ref)}/${action}`, {
         method: 'POST',
+        body,
       });
       previous.current = { status: res.order.status, etaTo: res.order.etaTo };
       setOrder(res.order);
+      if (body && 'approve' in body && !body.approve) toast(t('track.declined'), 'info');
       if (action === 'arrive') toast(t('track.arrived'));
     } catch {
       toast(t('common.error'), 'error');
@@ -237,6 +242,47 @@ export default function TrackPage() {
         )}
       </article>
 
+      {order.status === 'completed' &&
+        (order.rating ? (
+          <p className="notice ok">{t('track.rated', { stars: order.rating })}</p>
+        ) : (
+          <section className="card pad stack">
+            <h2 className="h2">{t('track.rate')}</h2>
+            <div className="spread">
+              {[1, 2, 3, 4, 5].map((stars) => (
+                <button
+                  key={stars}
+                  type="button"
+                  className="btn sm"
+                  disabled={busy}
+                  onClick={() => void act('rating', { stars })}
+                >
+                  {stars} ★
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+      {meta?.env === 'sandbox' && !dropped && order.paymentStatus === 'unpaid' && (
+        <div className="spread">
+          <button
+            type="button"
+            disabled={busy}
+            className="btn primary"
+            onClick={() => void act('simulate', { approve: true })}
+          >
+            {t('track.approve')}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            className="btn"
+            onClick={() => void act('simulate', { approve: false })}
+          >
+            {t('track.decline')}
+          </button>
+        </div>
+      )}
       <p className={`notice ${order.paymentStatus === 'paid' ? 'ok' : ''}`}>
         <ReceiptText size={18} aria-hidden="true" />
         <span>{t(`track.pay.${order.paymentStatus}` as Key)}</span>

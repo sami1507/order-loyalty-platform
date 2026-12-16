@@ -27,7 +27,8 @@ interface OrderRow {
   code: string;
   status: OrderStatus;
   payment_status: OrderView['paymentStatus'];
-  payment_method: 'cash_on_pickup';
+  payment_method: OrderView['paymentMethod'];
+  rating: number | null;
   currency: string;
   subtotal_minor: number;
   coupon_code: string | null;
@@ -77,6 +78,7 @@ function toView(r: OrderRow): OrderView {
     status: r.status,
     paymentStatus: r.payment_status,
     paymentMethod: r.payment_method,
+    rating: r.rating,
     currency: r.currency,
     subtotalMinor: r.subtotal_minor,
     couponCode: r.coupon_code,
@@ -348,6 +350,59 @@ export async function myOrders(claims: Claims): Promise<TrackedOrder[]> {
   return rows.map(toTracked);
 }
 
+/** A limited projection of recent customer events. Never expose staff notes or contact details. */
+export async function notifications(claims: Claims) {
+  if (!claims.customerId && !claims.guestId) return [];
+  return readAs(claims, async (db) =>
+    query<{ id: number; orderId: number; code: string; kind: string; at: Date }>(
+      `select e.id, e.order_id as "orderId",o.code,e.kind,e.created_at as at
+     from order_events e join orders o on o.id=e.order_id
+     where e.kind in ('placed','accepted','preparing','ready','completed','cancelled','rejected','paid','eta_changed')
+     order by e.id desc limit 50`,
+      [],
+      db,
+    ),
+  );
+}
+
+// The tracking capability or owner session has already been checked in resolveOrder.
+export async function rateOrder(orderId: number, stars: number) {
+  await tx(async (db) => {
+    const order = await lockOrder(db, orderId);
+    requireStatus(order, ['completed']);
+    if (order.rating === stars) return;
+    if (order.rating !== null) throw conflict('already_rated', 'This order was already rated.');
+    await db.query('update orders set rating=$2 where id=$1', [orderId, stars]);
+    await addEvent(db, orderId, 'rated', { type: 'customer' }, null, { stars });
+  });
+}
+
+export async function simulatePayment(orderId: number, approve: boolean) {
+  if (!config.isSandbox) throw forbidden('sandbox_only', 'Only test orders can be simulated.');
+  await tx(async (db) => {
+    const order = await lockOrder(db, orderId);
+    if (!order.code.startsWith('TEST-'))
+      throw forbidden('sandbox_only', 'Only test orders can be simulated.');
+    requireStatus(order, ['pending', 'accepted', 'preparing', 'ready', 'completed']);
+    if (order.payment_status !== 'unpaid') {
+      if (order.payment_method === 'simulated' && approve) return;
+      throw conflict('already_paid', 'This order was already paid.');
+    }
+    if (!approve) {
+      await addEvent(db, orderId, 'simulation_declined', { type: 'system' });
+      return;
+    }
+    await db.query(
+      "update orders set payment_status='paid',payment_method='simulated',paid_at=now() where id=$1",
+      [orderId],
+    );
+    await addEvent(db, orderId, 'paid', { type: 'system' }, null, { simulated: true });
+    const points = await awardPointsIfDue(db, orderId);
+    if (points !== null) await addEvent(db, orderId, 'points_awarded', { type: 'system' }, null, { points });
+    await notifyOrder(db, order.branch_id, orderId, 'paid');
+  });
+}
+
 /** "I'm here": tells the counter, changes nothing about preparation. */
 export async function markArrived(orderId: number): Promise<void> {
   await tx(async (db) => {
@@ -399,6 +454,9 @@ function requireRole(staff: StaffCtx, allowed: StaffRole[]) {
 }
 
 interface LockedOrder {
+  rating: number | null;
+  code: string;
+  payment_method: OrderView['paymentMethod'];
   id: number;
   branch_id: number;
   status: OrderStatus;

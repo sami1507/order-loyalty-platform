@@ -30,7 +30,15 @@ import {
 import { saveIdentity, SHOP_KINDS, shopIdentity } from './identity';
 import { getMenu } from './menu';
 import { digest } from './security';
-import { archiveProduct, menuAdmin, saveCategory, saveOption, saveProduct } from './menuAdmin';
+import {
+  archiveProduct,
+  createGroup,
+  moveCategory,
+  menuAdmin,
+  saveCategory,
+  saveOption,
+  saveProduct,
+} from './menuAdmin';
 import {
   asSettingsError,
   deleteException,
@@ -56,6 +64,9 @@ import {
   confirmPayment,
   displayBoard,
   markArrived,
+  notifications,
+  rateOrder,
+  simulatePayment,
   markReady,
   myOrders,
   orderIdForToken,
@@ -253,6 +264,28 @@ const menuSchema = z.discriminatedUnion('action', [
     id: z.number().int().positive(),
     version: menuVersion,
     archived: z.boolean(),
+  }),
+  z.object({
+    action: z.literal('group.create'),
+    nameAr: menuName,
+    nameEn: menuName,
+    minSelect: z.number().int().min(0).max(24),
+    maxSelect: z.number().int().min(1).max(24),
+    options: z
+      .array(
+        z.object({
+          nameAr: menuName,
+          nameEn: menuName,
+          priceDeltaMinor: z.number().int().min(0).max(100000),
+        }),
+      )
+      .min(1)
+      .max(24),
+  }),
+  z.object({
+    action: z.literal('category.move'),
+    ids: z.array(z.number().int().positive()).min(2).max(1000),
+    index: z.number().int().positive(),
   }),
   z.object({
     action: z.literal('option.save'),
@@ -464,6 +497,39 @@ const routes: [method: 'GET' | 'POST', pattern: string, handler: Handler][] = [
     '/api/track/:ref',
     async (ctx) => {
       const { claims, orderId } = await resolveOrder(ctx);
+      return { order: await trackedOrder(claims, orderId) };
+    },
+  ],
+  [
+    'GET',
+    '/api/notifications',
+    async (ctx) => ({
+      items: await notifications({
+        role: 'client',
+        customerId: await currentCustomerId(ctx),
+        guestId: guestId(ctx, false),
+      }),
+    }),
+  ],
+  [
+    'POST',
+    '/api/track/:ref/rating',
+    async (ctx) => {
+      const { claims, orderId } = await resolveOrder(ctx);
+      const { stars } = await ctx.body(z.object({ stars: z.number().int().min(1).max(5) }));
+      await rateOrder(orderId, stars);
+      return { order: await trackedOrder(claims, orderId) };
+    },
+  ],
+  [
+    'POST',
+    '/api/track/:ref/simulate',
+    async (ctx) => {
+      if (!config.isSandbox) throw forbidden('sandbox_only', 'Only available in the sandbox.');
+      rateLimit('simulation:' + ctx.ip, 30, 60000);
+      const { claims, orderId } = await resolveOrder(ctx);
+      const { approve } = await ctx.body(z.object({ approve: z.boolean() }));
+      await simulatePayment(orderId, approve);
       return { order: await trackedOrder(claims, orderId) };
     },
   ],
@@ -682,6 +748,14 @@ const routes: [method: 'GET' | 'POST', pattern: string, handler: Handler][] = [
         }
         case 'product.archive':
           await archiveProduct(staff, body.id, body.version, body.archived);
+          break;
+        case 'group.create': {
+          const { action: _action, ...input } = body;
+          id = (await createGroup(staff, input)).id;
+          break;
+        }
+        case 'category.move':
+          await moveCategory(staff, body.ids, body.index);
           break;
         case 'option.save': {
           const { action: _action, ...input } = body;

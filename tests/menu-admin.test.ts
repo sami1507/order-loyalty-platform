@@ -150,10 +150,25 @@ describe('who may edit the menu', () => {
 
     const managerCookie = await login('manager@mawqid.demo');
     expect((await call(managerCookie, 'GET')).status).toBe(200);
+    const group = {
+      action: 'group.create',
+      nameAr: 'نكهة',
+      nameEn: 'Flavour',
+      minSelect: 0,
+      maxSelect: 1,
+      options: [{ nameAr: 'جوز', nameEn: 'Nut', priceDeltaMinor: 150 }],
+    };
+    expect((await call(cashierCookie, 'POST', group)).status).toBe(403);
+    expect((await call(managerCookie, 'POST', { ...group, minSelect: 2 })).status).toBe(400);
+    expect((await call(managerCookie, 'POST', group)).status).toBe(200);
+    expect((await call(managerCookie, 'POST', group)).status).toBe(409);
+    const groups = (await menuAdmin(await manager())).groups.filter((g) => g.nameEn === 'Flavour');
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.options[0]?.priceDeltaMinor).toBe(150);
     const burger = await adminProduct('classic-burger');
     const saved = await call(managerCookie, 'POST', {
       action: 'product.save',
-      ...form(burger, { priceMinor: 4500 }),
+      ...form(burger, { priceMinor: 4500, groupIds: [groups[0]!.id] }),
     });
     expect(saved.status).toBe(200);
     expect((await publicProduct('classic-burger'))?.priceMinor).toBe(4500);
@@ -432,7 +447,13 @@ describe('options and categories', () => {
     const oat = (await menuAdmin(staff)).groups
       .find((g) => g.code === 'milk')!
       .options.find((o) => o.nameEn === 'Oat')!;
+    const lines = [await line('latte', 1, ['size:Small', 'milk:Oat', 'sugar:Regular'])];
+    const before = await quote(lines);
+    expect(before.issues).toHaveLength(0);
     await saveOption(staff, { ...oat, isAvailable: false });
+    await expect(place(lines, { expectedTotalMinor: before.totalMinor })).rejects.toMatchObject({
+      code: 'cart_changed',
+    });
     const q = await quote([await line('latte', 1, ['size:Small', 'milk:Oat', 'sugar:Regular'])]);
     expect(q.issues.length).toBeGreaterThan(0);
   });

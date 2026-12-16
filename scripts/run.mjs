@@ -9,7 +9,7 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { delimiter, resolve } from 'node:path';
+import { createRequire } from 'node:module';
 
 const [env, ...command] = process.argv.slice(2);
 if (!['live', 'sandbox'].includes(env) || command.length === 0) {
@@ -32,12 +32,14 @@ if (env === 'sandbox') {
   // `next dev` keeps a lock in its output folder; give the sandbox its own.
   if (command.includes('dev')) vars.NEXT_DIST_DIR = '.next-sandbox';
 }
-vars.PATH = `${resolve('node_modules/.bin')}${delimiter}${vars.PATH}`;
-
-const child = spawn(command[0], command.slice(1), {
+// Resolve the same local binaries on every platform. On Windows Path and PATH
+// can collide and the .cmd shim then fails to locate Node.
+const require = createRequire(import.meta.url);
+const entry = command[0] === 'tsx' ? 'tsx/cli' : command[0] === 'next' ? 'next/dist/bin/next' : null;
+if (!entry) throw new Error('Expected next or tsx');
+const child = spawn(process.execPath, [require.resolve(entry), ...command.slice(1)], {
   stdio: 'inherit',
   env: vars,
-  shell: process.platform === 'win32',
 });
 child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig));
