@@ -10,6 +10,9 @@ import {
   confirmPayment,
   displayBoard,
   markArrived,
+  notifications,
+  rateOrder,
+  simulatePayment,
   markReady,
   orderIdForToken,
   placeOrder,
@@ -48,6 +51,17 @@ const rejects = (p: Promise<unknown>, code: string, status = 409) =>
   expect(p).rejects.toMatchObject({ code, status });
 
 describe('placing an order', () => {
+  it('isolates event history, refuses live simulation and prevents early ratings', async () => {
+    const guestId = randomUUID();
+    const { order } = await place([await burger()], { guestId });
+    expect(await notifications({ role: 'client', guestId })).toEqual([
+      expect.objectContaining({ kind: 'placed', orderId: order.id }),
+    ]);
+    expect(await notifications({ role: 'client', guestId: randomUUID() })).toEqual([]);
+    await rejects(rateOrder(order.id, 4), 'invalid_transition');
+    await rejects(simulatePayment(order.id, true), 'sandbox_only', 403);
+    expect((await orderRow(order.id)).payment_status).toBe('unpaid');
+  });
   it('saves a priced snapshot and answers with a number, a pickup code and a tracking secret', async () => {
     const guestId = randomUUID();
     const { order, trackingToken, replayed } = await place([await burger(), await latte()], {
@@ -246,6 +260,9 @@ describe('order lifecycle and permissions', () => {
       await query('select kind from order_events where order_id = $1 order by id', [order.id])
     ).map((e) => e.kind);
     expect(kinds).toEqual(['placed', 'accepted', 'preparing', 'station_ready', 'ready', 'completed']);
+    await Promise.all([rateOrder(order.id, 5), rateOrder(order.id, 5)]);
+    expect((await trackedOrder({ role: 'client', orderId: order.id }, order.id)).rating).toBe(5);
+    await rejects(rateOrder(order.id, 1), 'already_rated');
   });
 
   it('rejects transitions that skip steps or repeat', async () => {

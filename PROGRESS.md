@@ -268,3 +268,13 @@ One test of mine was wrong, not the code: it assumed the seeded branch had no ph
 ### Not built in this area
 A configurable logo and brand colours (the logo needs file storage, like product photos).
 
+
+## Release review, 16 December 2026
+
+Built on feat/shop-identity (PR #4). Menu groups are created with their choices in one transaction. An unchanged duplicate is rejected. Category ordering checks the current list. Download the menu QR on the public-facing origin intended for scanning. The order timeline now appears in My orders, with a projection of customer-visible events and no staff notes. Ratings become available after handover. The simulated payment actions appear only on sandbox tracking pages. No payment credentials or delivery provider are involved.
+
+Windows baseline failed to find Node through the shell wrapper. Local package entry points now run through the active Node executable. On PostgreSQL 16, tests passed (103) and the live/sandbox browser run passed (121 checks). Tested upgrade from seeded 0006 and new databases. The first migration draft rejected unrated orders and was corrected before commit. Device installation, physical QR/print, closed-tab Web Push, uploaded images, logo and colour settings remain unverified or incomplete.
+
+## 18 December 2026
+
+Migration 0008 and the ready-alert worker add opt-in Web Push per order. Read the configuration and rollback steps in README before enabling. Local PostgreSQL tests passed (106). Chrome passed the regular 121 checks and two extra width checks. Opt-in, reload and revocation used a synthetic browser subscription on an isolated third server. Encryption was tested with generated keys and a stub sender. No real notifications or credentials were used. Closed-browser delivery on physical devices is still open.

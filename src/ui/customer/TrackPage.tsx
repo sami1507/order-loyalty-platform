@@ -26,6 +26,7 @@ import { useI18n } from '../i18n';
 import { useLive, useTick } from '../live';
 import { useApp } from '../store';
 import { mapLinks } from './CheckoutPage';
+import { ReadyAlert } from './ReadyAlert';
 import { Totals } from './Totals';
 
 const FLOW: OrderStatus[] = ['pending', 'accepted', 'preparing', 'ready', 'completed'];
@@ -69,6 +70,13 @@ export default function TrackPage() {
   const [busy, setBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [alerts, setAlerts] = useState<NotificationPermission | 'unsupported'>('default');
+  const showPush =
+    alerts !== 'unsupported' &&
+    alerts !== 'denied' &&
+    typeof window !== 'undefined' &&
+    'PushManager' in window &&
+    'serviceWorker' in navigator &&
+    !!meta?.pushKey;
   const previous = useRef<{ status: OrderStatus; etaTo: string | null } | null>(null);
   const now = useTick(20_000);
 
@@ -78,6 +86,7 @@ export default function TrackPage() {
       // A notification from the open page; this is not Web Push and does not arrive when the tab is closed.
       if (
         typeof Notification !== 'undefined' &&
+        !showPush &&
         Notification.permission === 'granted' &&
         document.visibilityState === 'hidden'
       ) {
@@ -88,7 +97,7 @@ export default function TrackPage() {
         }
       }
     },
-    [toast],
+    [toast, showPush],
   );
 
   const load = useCallback(async () => {
@@ -115,14 +124,19 @@ export default function TrackPage() {
   const active = order ? ['pending', 'accepted', 'preparing', 'ready'].includes(order.status) : false;
   const connected = useLive(order && active ? `/api/track/${encodeURIComponent(ref)}/events` : null, load);
 
-  async function act(action: 'arrive' | 'cancel') {
+  async function act(
+    action: 'arrive' | 'cancel' | 'simulate' | 'rating',
+    body?: { stars: number } | { approve: boolean },
+  ) {
     setBusy(true);
     try {
       const res = await api<{ order: TrackedOrder }>(`/api/track/${encodeURIComponent(ref)}/${action}`, {
         method: 'POST',
+        body,
       });
       previous.current = { status: res.order.status, etaTo: res.order.etaTo };
       setOrder(res.order);
+      if (body && 'approve' in body && !body.approve) toast(t('track.declined'), 'info');
       if (action === 'arrive') toast(t('track.arrived'));
     } catch {
       toast(t('common.error'), 'error');
@@ -237,6 +251,47 @@ export default function TrackPage() {
         )}
       </article>
 
+      {order.status === 'completed' &&
+        (order.rating ? (
+          <p className="notice ok">{t('track.rated', { stars: order.rating })}</p>
+        ) : (
+          <section className="card pad stack">
+            <h2 className="h2">{t('track.rate')}</h2>
+            <div className="spread">
+              {[1, 2, 3, 4, 5].map((stars) => (
+                <button
+                  key={stars}
+                  type="button"
+                  className="btn sm"
+                  disabled={busy}
+                  onClick={() => void act('rating', { stars })}
+                >
+                  {stars} ★
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+      {meta?.env === 'sandbox' && !dropped && order.paymentStatus === 'unpaid' && (
+        <div className="spread">
+          <button
+            type="button"
+            disabled={busy}
+            className="btn primary"
+            onClick={() => void act('simulate', { approve: true })}
+          >
+            {t('track.approve')}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            className="btn"
+            onClick={() => void act('simulate', { approve: false })}
+          >
+            {t('track.decline')}
+          </button>
+        </div>
+      )}
       <p className={`notice ${order.paymentStatus === 'paid' ? 'ok' : ''}`}>
         <ReceiptText size={18} aria-hidden="true" />
         <span>{t(`track.pay.${order.paymentStatus}` as Key)}</span>
@@ -271,7 +326,10 @@ export default function TrackPage() {
               </a>
             </p>
           )}
-          {alerts === 'default' && (
+          {showPush && meta?.pushKey && order.status !== 'ready' && (
+            <ReadyAlert orderRef={ref} key={ref} publicKey={meta.pushKey} />
+          )}
+          {!showPush && alerts === 'default' && (
             <button
               type="button"
               className="btn block"
@@ -280,7 +338,7 @@ export default function TrackPage() {
               <Bell size={18} aria-hidden="true" /> {t('track.notify')}
             </button>
           )}
-          {alerts === 'granted' && (
+          {!showPush && alerts === 'granted' && (
             <p className="small muted">
               <Bell size={14} aria-hidden="true" /> {t('track.notifyOn')}
             </p>

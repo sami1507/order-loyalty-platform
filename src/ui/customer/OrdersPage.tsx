@@ -10,6 +10,57 @@ import type { Key } from '../dictionary';
 import { formatDay, useI18n } from '../i18n';
 import { useApp } from '../store';
 
+function Notifications() {
+  const { t } = useI18n();
+  const { clock } = useApp();
+  type Item = { id: number; orderId: number; code: string; at: string; kind: string };
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    async function load() {
+      try {
+        const res = await api<{ items: Item[] }>('/api/notifications');
+        if (alive) {
+          setItems(res.items);
+          setFailed(false);
+        }
+      } catch {
+        if (alive) setFailed(true);
+      }
+    }
+    void load();
+    const timer = setInterval(() => void load(), 30000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
+  return (
+    <details className="card pad">
+      <summary className="h2">{t('orders.notifications')}</summary>
+      {failed && <p role="alert">{t('common.error')}</p>}
+      {!items && !failed && <div aria-busy="true" className="skeleton" />}
+      {items?.length === 0 && <p>{t('orders.empty')}</p>}
+      {items?.map((item) => (
+        <Link className="spread" key={item.id} href={'/t/' + item.orderId}>
+          <span>
+            <bdi>{item.code}</bdi> ·{' '}
+            {t(
+              (item.kind === 'paid'
+                ? 'track.pay.paid'
+                : item.kind === 'eta_changed'
+                  ? 'track.etaChanged'
+                  : 'track.status.' + (item.kind === 'placed' ? 'pending' : item.kind)) as Key,
+            )}
+          </span>
+          <time dateTime={item.at}>{clock(item.at)}</time>
+        </Link>
+      ))}
+    </details>
+  );
+}
+
 export default function OrdersPage() {
   const router = useRouter();
   const { t, L, locale } = useI18n();
@@ -44,6 +95,7 @@ export default function OrdersPage() {
   return (
     <div className="narrow stack" style={{ marginInline: 'auto' }}>
       <h1 className="h1">{t('orders.title')}</h1>
+      <Notifications />
       {orders.map((o) => (
         <article key={o.id} className="card pad stack" style={{ gap: 8 }}>
           <div className="spread">

@@ -15,6 +15,7 @@ import { api } from './api';
 import { formatClock, formatMoney, useI18n } from './i18n';
 
 export interface Meta extends ShopInfo {
+  pushKey?: string | null;
   staff: StaffUser | null;
   account: CustomerAccount | null;
   links: { live: string; sandbox: string };

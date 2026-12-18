@@ -1,5 +1,6 @@
 'use client';
 
+import QRCode from 'qrcode';
 import { ImageOff, Plus, Search } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import type { AdminProduct, MenuAdmin } from '@/server/menuAdmin';
@@ -641,12 +642,147 @@ function OptionRow({ option, send }: { option: Option; send: Send }) {
   );
 }
 
+function NewGroup({ send }: { send: Send }) {
+  const { t } = useI18n();
+  const currency = useCurrencySymbol();
+  const [count, setCount] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    const get = (key: string) => String(data.get(key) ?? '').trim();
+    const names = (i: string) => ({ nameAr: get('ar' + i), nameEn: get('en' + i) });
+    const options = Array.from({ length: count }, (_, i) => ({
+      ...names(String(i)),
+      priceDeltaMinor: toMinor(get('price' + i)),
+    }));
+    const minSelect = Number(get('min')),
+      maxSelect = Number(get('max'));
+    if (
+      minSelect > maxSelect ||
+      (['nameAr', 'nameEn'] as const).some(
+        (key) => new Set(options.map((o) => o[key].toLowerCase())).size < count,
+      )
+    ) {
+      setError(t('madmin.distinct'));
+      return;
+    }
+    setBusy(true);
+    const result = await send(
+      { action: 'group.create', ...names(''), options, minSelect, maxSelect },
+      'madmin.saved',
+    );
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    form.reset();
+    setCount(1);
+    setError('');
+  }
+  const fields = (i = '') => (
+    <>
+      <label className="field">
+        {t('madmin.nameAr')}
+        <input className="input" name={'ar' + i} dir="rtl" lang="ar" required maxLength={80} />
+      </label>
+      <label className="field">
+        {t('madmin.nameEn')}
+        <input className="input" name={'en' + i} dir="ltr" lang="en" required maxLength={80} />
+      </label>
+    </>
+  );
+  return (
+    <details className="card pad">
+      <summary className="h2">{t('madmin.newGroup')}</summary>
+      <form className="stack" onSubmit={submit}>
+        <fieldset disabled={busy} className="stack" style={{ minWidth: 0, border: 0, padding: 0 }}>
+          <div className="madmin-opt">
+            {fields()}
+            <label className="field">
+              {t('madmin.min')}
+              <input
+                className="input"
+                type="number"
+                name="min"
+                required
+                min={0}
+                max={count}
+                defaultValue="0"
+              />
+            </label>
+            <label className="field">
+              {t('madmin.max')}
+              <input
+                className="input"
+                type="number"
+                name="max"
+                required
+                min={1}
+                max={count}
+                defaultValue="1"
+              />
+            </label>
+          </div>
+          {Array.from({ length: count }, (_, i) => (
+            <div className="madmin-opt" key={i}>
+              {fields(String(i))}
+              <label className="field">
+                {t('madmin.delta', { currency })}
+                <input
+                  className="input"
+                  name={'price' + i}
+                  dir="ltr"
+                  type="number"
+                  min="0"
+                  max="1000"
+                  step="0.01"
+                  required
+                  defaultValue="0"
+                />
+              </label>
+            </div>
+          ))}
+          <div className="spread">
+            <button
+              className="btn sm"
+              type="button"
+              disabled={count >= 24}
+              onClick={() => setCount(count + 1)}
+            >
+              {t('madmin.addChoice')}
+            </button>
+            {count > 1 && (
+              <button type="button" className="btn sm" onClick={() => setCount(count - 1)}>
+                {t('cart.remove')}
+              </button>
+            )}
+            <button className="btn primary" type="submit">
+              {t('common.save')}
+            </button>
+          </div>
+          {error && (
+            <p className="notice bad" role="alert">
+              {error}
+            </p>
+          )}
+        </fieldset>
+      </form>
+    </details>
+  );
+}
+
 function Options({ menu, send }: { menu: MenuAdmin; send: Send }) {
   const { t, L } = useI18n();
   const rule = useGroupRule();
   const currency = useCurrencySymbol();
   return (
     <section className="stack" aria-label={t('madmin.tab.options')}>
+      <NewGroup send={send} />
       {menu.groups.map((g) => (
         <div key={g.id} className="card pad stack">
           <div className="spread">
@@ -757,7 +893,8 @@ function CategoryRow({ category, send }: { category: Category | null; send: Send
 }
 
 function Categories({ menu, send }: { menu: MenuAdmin; send: Send }) {
-  const { t } = useI18n();
+  const { t, L } = useI18n();
+  const { toast } = useApp();
   return (
     <section className="card pad stack" aria-label={t('madmin.tab.categories')}>
       <p className="small muted">{t('madmin.hideHelp')}</p>
@@ -768,8 +905,25 @@ function Categories({ menu, send }: { menu: MenuAdmin; send: Send }) {
         <span />
         <span />
       </div>
-      {menu.categories.map((c) => (
-        <CategoryRow key={`${c.id}:${c.version}`} category={c} send={send} />
+      {menu.categories.map((c, index) => (
+        <div key={c.id}>
+          {index > 0 && (
+            <button
+              type="button"
+              className="btn sm"
+              onClick={async () => {
+                const result = await send(
+                  { action: 'category.move', ids: menu.categories.map((item) => item.id), index },
+                  'madmin.saved',
+                );
+                if (!result.ok) toast(result.message, 'error');
+              }}
+            >
+              ↑ {t('madmin.move', { name: L(c) })}
+            </button>
+          )}
+          <CategoryRow key={`${c.id}:${c.version}`} category={c} send={send} />
+        </div>
       ))}
       <h2 className="h2">{t('madmin.addCategory')}</h2>
       <CategoryRow category={null} send={send} />
@@ -779,6 +933,20 @@ function Categories({ menu, send }: { menu: MenuAdmin; send: Send }) {
 
 // ------------------------------------------------------------------ page ---
 
+function MenuCode() {
+  const { t } = useI18n();
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    void QRCode.toDataURL(new URL('/', location.origin).href, { width: 512, margin: 4 })
+      .then(setSrc)
+      .catch(() => setSrc(''));
+  }, []);
+  return src ? (
+    <a className="btn sm" download="menu-qr.png" href={src}>
+      {t('madmin.qr')}
+    </a>
+  ) : null;
+}
 function MenuAdminScreen() {
   const { t } = useI18n();
   const { toast } = useApp();
@@ -847,8 +1015,9 @@ function MenuAdminScreen() {
       <header className="stack" style={{ gap: 6 }}>
         <h1 className="h1">{t('madmin.title')}</h1>
         <p className="muted">{t('madmin.intro')}</p>
+        <MenuCode />
       </header>
-      <div className="chips" role="group" aria-label={t('madmin.title')}>
+      <div className="chips" style={{ flexWrap: 'wrap' }} role="group" aria-label={t('madmin.title')}>
         {tabs.map(([key, label]) => (
           <button
             key={key}

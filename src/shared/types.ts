@@ -180,7 +180,8 @@ export interface OrderView {
   code: string;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
-  paymentMethod: 'cash_on_pickup';
+  paymentMethod: 'cash_on_pickup' | 'simulated';
+  rating: number | null;
   currency: string;
   subtotalMinor: number;
   couponCode: string | null;

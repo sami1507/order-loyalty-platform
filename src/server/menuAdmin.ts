@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type pg from 'pg';
@@ -434,6 +435,76 @@ export async function archiveProduct(staff: StaffCtx, productId: number, version
 }
 
 // --------------------------------------------------------------- options ---
+
+interface GroupInput {
+  nameAr: string;
+  nameEn: string;
+  minSelect: number;
+  maxSelect: number;
+  options: { nameAr: string; nameEn: string; priceDeltaMinor: number }[];
+}
+
+export async function createGroup(staff: StaffCtx, input: GroupInput) {
+  requireLead(staff);
+  if (input.minSelect > input.maxSelect || input.maxSelect > input.options.length)
+    throw badRequest('invalid_group', 'Invalid selection limits.');
+  for (const key of ['nameAr', 'nameEn'] as const) {
+    if (new Set(input.options.map((o) => o[key].toLowerCase())).size !== input.options.length)
+      throw badRequest('invalid_group', 'Choices must have distinct names.');
+  }
+  // A stable letters-only code fits the existing constraint and prevents duplicate submissions.
+  const code =
+    'custom_' +
+    createHash('sha256')
+      .update(JSON.stringify([input.nameAr, input.nameEn.toLowerCase()]))
+      .digest('hex')
+      .slice(0, 22)
+      .replace(/[0-9]/g, (n) => String.fromCharCode(103 + Number(n)));
+  return tx(async (db) => {
+    const branch = await branchById(staff.branchId, db);
+    const group = await one<{ id: number }>(
+      'insert into option_groups(shop_id,code,name_ar,name_en,min_select,max_select) values($1,$2,$3,$4,$5,$6) on conflict(shop_id,code) do nothing returning id',
+      [branch.shop_id, code, input.nameAr, input.nameEn, input.minSelect, input.maxSelect],
+      db,
+    );
+    if (!group) throw conflict('duplicate_group', 'That group already exists.');
+    for (const [sort, o] of input.options.entries())
+      await db.query(
+        'insert into options(group_id,name_ar,name_en,price_delta_minor,sort) values($1,$2,$3,$4,$5)',
+        [group.id, o.nameAr, o.nameEn, o.priceDeltaMinor, sort],
+      );
+    await audit(db, staff, 'group.create', 'option_group', group.id, null, null, input);
+    await notifyMenu(db, staff.branchId);
+    return group;
+  });
+}
+
+export async function moveCategory(staff: StaffCtx, ids: number[], index: number) {
+  requireLead(staff);
+  return tx(async (db) => {
+    const branch = await branchById(staff.branchId, db);
+    const rows = await query<{ id: number }>(
+      'select id from categories where shop_id=$1 order by sort,id for update',
+      [branch.shop_id],
+      db,
+    );
+    if (
+      index < 1 ||
+      index >= ids.length ||
+      rows.length !== ids.length ||
+      rows.some((r, i) => r.id !== ids[i])
+    )
+      throw stale(0);
+    const after = ids.slice();
+    after.splice(index - 1, 2, ids[index]!, ids[index - 1]!);
+    await db.query(
+      'update categories set sort=array_position($1::bigint[],id),version=version+1 where shop_id=$2',
+      [after, branch.shop_id],
+    );
+    await audit(db, staff, 'category.move', 'category', ids[index]!, null, ids, after);
+    await notifyMenu(db, staff.branchId);
+  });
+}
 
 /** Rename an option, change what it adds to the price, or mark it unavailable. */
 export async function saveOption(staff: StaffCtx, input: OptionInput) {
