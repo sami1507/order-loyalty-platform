@@ -53,3 +53,18 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+// Use a fixed same-origin destination. Never carry a tracking token or receipt on the lock screen.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data?.json() || {}; } catch { /* default message */ }
+  const ar = data.locale !== 'en';
+  event.waitUntil(self.registration.showNotification(ar ? 'طلبك جاهز للاستلام' : 'Your order is ready', {
+    lang: ar ? 'ar' : 'en', dir: ar ? 'rtl' : 'ltr', icon: '/icons/icon.svg',
+    tag: /^ready-[0-9]+$/.test(data.tag) ? data.tag : 'ready'
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow('/orders'));
+});

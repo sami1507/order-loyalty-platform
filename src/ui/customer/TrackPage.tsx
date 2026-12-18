@@ -26,6 +26,7 @@ import { useI18n } from '../i18n';
 import { useLive, useTick } from '../live';
 import { useApp } from '../store';
 import { mapLinks } from './CheckoutPage';
+import { ReadyAlert } from './ReadyAlert';
 import { Totals } from './Totals';
 
 const FLOW: OrderStatus[] = ['pending', 'accepted', 'preparing', 'ready', 'completed'];
@@ -69,6 +70,13 @@ export default function TrackPage() {
   const [busy, setBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [alerts, setAlerts] = useState<NotificationPermission | 'unsupported'>('default');
+  const showPush =
+    alerts !== 'unsupported' &&
+    alerts !== 'denied' &&
+    typeof window !== 'undefined' &&
+    'PushManager' in window &&
+    'serviceWorker' in navigator &&
+    !!meta?.pushKey;
   const previous = useRef<{ status: OrderStatus; etaTo: string | null } | null>(null);
   const now = useTick(20_000);
 
@@ -78,6 +86,7 @@ export default function TrackPage() {
       // A notification from the open page; this is not Web Push and does not arrive when the tab is closed.
       if (
         typeof Notification !== 'undefined' &&
+        !showPush &&
         Notification.permission === 'granted' &&
         document.visibilityState === 'hidden'
       ) {
@@ -88,7 +97,7 @@ export default function TrackPage() {
         }
       }
     },
-    [toast],
+    [toast, showPush],
   );
 
   const load = useCallback(async () => {
@@ -317,7 +326,10 @@ export default function TrackPage() {
               </a>
             </p>
           )}
-          {alerts === 'default' && (
+          {showPush && meta?.pushKey && order.status !== 'ready' && (
+            <ReadyAlert orderRef={ref} key={ref} publicKey={meta.pushKey} />
+          )}
+          {!showPush && alerts === 'default' && (
             <button
               type="button"
               className="btn block"
@@ -326,7 +338,7 @@ export default function TrackPage() {
               <Bell size={18} aria-hidden="true" /> {t('track.notify')}
             </button>
           )}
-          {alerts === 'granted' && (
+          {!showPush && alerts === 'granted' && (
             <p className="small muted">
               <Bell size={14} aria-hidden="true" /> {t('track.notifyOn')}
             </p>

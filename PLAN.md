@@ -143,7 +143,7 @@ Status: ✅ built and verified · 🟡 partly built or built but not fully verif
 |---|---|---|---|
 | 9.1 | Live status / time / arrival updates, reconnect, polling fallback | ✅ | e2e (live path); fallback built, not auto-tested |
 | 9.2 | In-app notification centre | ✅ | Orders page. Last 50 customer events, filtered by RLS, refreshed every 30 s |
-| 9.3 | Web Push | ⬜ | Only notifications from the open page; described as such in the app |
+| 9.3 | Web Push | 🟡 | Optional ready alert per order, browser opt-in, VAPID worker, retries, opt-out and generic lock-screen text. Encrypted test fixture only. Physical closed-browser delivery pending. |
 | 9.4 | Sound after interaction | 🟡 | Staff board, after turning it on |
 | 9.5 | Offline menu with staleness notice | 🟡 | Built; not auto-tested |
 | 9.6 | No fake success, no duplicates on retry | ✅ | `tests/orders`, `tests/api`, e2e double tap |

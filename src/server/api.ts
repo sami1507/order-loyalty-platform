@@ -15,6 +15,7 @@ import {
   staffLogout,
   verifyOtp,
 } from './auth';
+import { pushBody, pushSettings, setReadyPush } from './push';
 import { config } from './config';
 import { one, pool, query, type Claims } from './db';
 import { AppError, forbidden, notFound, unauthorized } from './errors';
@@ -442,6 +443,7 @@ const routes: [method: 'GET' | 'POST', pattern: string, handler: Handler][] = [
       const customerId = await currentCustomerId(ctx);
       return {
         ...info,
+        pushKey: pushSettings()?.publicKey ?? null,
         staff: await staffFromToken(ctx.cookies.get(COOKIES.staff)),
         account: customerId ? ((await customerAccount(customerId))?.account ?? null) : null,
         links: { live: config.liveUrl, sandbox: config.sandboxUrl },
@@ -510,6 +512,15 @@ const routes: [method: 'GET' | 'POST', pattern: string, handler: Handler][] = [
         guestId: guestId(ctx, false),
       }),
     }),
+  ],
+  [
+    'POST',
+    '/api/track/:ref/push',
+    async (ctx) => {
+      rateLimit('ready-push:' + ctx.ip, 60, 60000);
+      const { orderId } = await resolveOrder(ctx);
+      return setReadyPush(orderId, await ctx.body(pushBody));
+    },
   ],
   [
     'POST',
